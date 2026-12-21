@@ -62,6 +62,8 @@ mod interface_font;
 mod leftovers;
 mod list;
 mod location;
+#[cfg(target_os = "macos")]
+mod menu_bar;
 mod menus;
 mod missing_tools;
 mod motion;

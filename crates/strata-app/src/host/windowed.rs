@@ -451,6 +451,8 @@ fn window(mut launch: WindowLaunch) -> rune::App<App> {
     // The header sets the height every frame (`shell::chrome`); this is its default look's.
     #[cfg(target_os = "macos")]
     let app = app.titlebar(rune::Titlebar::new(INITIAL_TITLEBAR_HEIGHT));
+    #[cfg(target_os = "macos")]
+    let app = crate::menu_bar::install(app);
     let handle = app.handle();
     // A window whose app's handle has the token is created with it.
     if let Some(token) = activation_token.filter(|token| !token.is_empty()) {
