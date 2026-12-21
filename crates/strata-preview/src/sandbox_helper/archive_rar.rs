@@ -7,7 +7,7 @@
 
 //! UnRAR FFI used by the sandboxed extraction helper.
 
-use std::{ffi::CString, io::Write, os::unix::ffi::OsStrExt, path::Path, ptr};
+use std::{ffi::CString, io::Write, path::Path, ptr};
 
 use unrar_sys as native;
 
@@ -208,8 +208,7 @@ fn extract(
     password: Option<&str>,
     writer: &mut impl Write,
 ) -> Result<(), Failure> {
-    let path =
-        CString::new(archive_path.as_os_str().as_bytes()).map_err(|error| error.to_string())?;
+    let path = archive_name(archive_path)?;
     if password.is_some_and(|value| value.contains('\0')) {
         return Err("RAR password contains a NUL character".into());
     }
@@ -349,12 +348,34 @@ fn member_metadata(header: &native::HeaderDataEx) -> wire::WireMetadata {
     }
 }
 
+/// The archive's name as UnRAR takes it: bytes on Linux.
+#[cfg(target_os = "linux")]
+fn archive_name(path: &Path) -> Result<CString, String> {
+    use std::os::unix::ffi::OsStrExt;
+    CString::new(path.as_os_str().as_bytes()).map_err(|error| error.to_string())
+}
+
+/// The archive's name as UnRAR takes it: a NUL-terminated wide string off Linux.
+#[cfg(not(target_os = "linux"))]
+fn archive_name(path: &Path) -> Result<Vec<libc::wchar_t>, String> {
+    let name = path
+        .to_str()
+        .ok_or("The archive's path is not valid Unicode")?;
+    if name.contains('\0') {
+        return Err("The archive's path contains a NUL character".into());
+    }
+    name.chars()
+        .map(|character| libc::wchar_t::try_from(u32::from(character)).map_err(|e| e.to_string()))
+        .chain([Ok(0)])
+        .collect()
+}
+
 pub(super) fn cover_image(path: &Path) -> Result<Vec<u8>, String> {
     use crate::sandbox_helper::archive_cover::{
         MAX_ENTRIES, MAX_IMAGE_BYTES, compare_names, image_name,
     };
 
-    let path = CString::new(path.as_os_str().as_bytes()).map_err(|error| error.to_string())?;
+    let path = archive_name(path)?;
     let mut selected: Option<String> = None;
     for scanning in [true, false] {
         let mut handle = ptr::null();

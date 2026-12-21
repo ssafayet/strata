@@ -20,10 +20,20 @@ use super::{Cancellation, ParseOperation, metadata::MediaMetadata};
 use crate::services::ModelFormat;
 use wire::{Operation, Response};
 
+// The worker and its fork and namespace setup run only inside bubblewrap.
+#[cfg(target_os = "linux")]
 mod process;
 pub(crate) mod wire;
+#[cfg(target_os = "linux")]
 mod worker;
+#[cfg(target_os = "linux")]
 pub use worker::run;
+
+/// Off Linux the worker has no confinement to run under, so it refuses to start.
+#[cfg(not(target_os = "linux"))]
+pub fn run(_decoder: fn(&Path, Operation) -> Response) -> Result<(), String> {
+    Err(super::no_sandbox_on_this_system())
+}
 
 const CACHE_ENTRIES: usize = 64;
 const THUMB_CACHE_MAX_BYTES: usize = 8 * 1024 * 1024;
@@ -246,7 +256,7 @@ fn acquire_cache_entry(
     (entry, cache.max_bytes)
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 fn cache_entry(cache: &Mutex<Cache>, key: FileKey, operation: Operation) -> Arc<Mutex<Cached>> {
     acquire_cache_entry(cache, key, operation).0
 }
@@ -541,7 +551,7 @@ fn request_held(
     operation: Operation,
     cancellation: &Cancellation,
 ) -> Result<ResultParts, String> {
-    let file = open_source(path).map_err(|e| crate::error_text::io_error_message(&e))?;
+    let file = open_source(path)?;
     let key = FileKey::read(path, &file).map_err(|e| crate::error_text::io_error_message(&e))?;
     let metadata_only = matches!(
         operation,
@@ -595,7 +605,19 @@ fn request_held(
     result
 }
 
-fn open_source(path: &Path) -> io::Result<File> {
+#[cfg(target_os = "linux")]
+fn open_source(path: &Path) -> Result<File, String> {
+    open_regular(path).map_err(|e| crate::error_text::io_error_message(&e))
+}
+
+/// Only a sandboxed worker reads the source, and this system has none.
+#[cfg(not(target_os = "linux"))]
+fn open_source(_path: &Path) -> Result<File, String> {
+    Err(super::no_sandbox_on_this_system())
+}
+
+#[cfg(target_os = "linux")]
+fn open_regular(path: &Path) -> io::Result<File> {
     use rustix::fs::{FileType, Mode, OFlags, fstat, open};
     use std::os::fd::AsRawFd;
     // O_PATH inspects special files without opening a device or blocking on a
@@ -680,7 +702,10 @@ pub enum WorkerSupport {
 pub fn worker_support() -> WorkerSupport {
     static LANDLOCK_SUPPORTED: OnceLock<bool> = OnceLock::new();
     let landlock = *LANDLOCK_SUPPORTED.get_or_init(|| {
+        #[cfg(target_os = "linux")]
         let supported = worker::supported();
+        #[cfg(not(target_os = "linux"))]
+        let supported = false;
         if !supported {
             tracing::warn!("Landlock ABI 3 unavailable; retaining one-shot sandboxes");
         }
@@ -1097,8 +1122,7 @@ impl ProcessWorker {
         let (mut socket, child_socket) = UnixStream::pair()?;
         socket.set_read_timeout(Some(super::WALL_TIME_LIMIT))?;
         socket.set_write_timeout(Some(super::WALL_TIME_LIMIT))?;
-        let bwrap = crate::trusted_command::resolve_unprivileged("bwrap")
-            .map_err(|error| io::Error::other(super::sandbox_unavailable(&error)))?;
+        let bwrap = super::bubblewrap().map_err(io::Error::other)?;
         let mut command = super::runtime_command(&bwrap, true);
         command
             .args(["--ro-bind"])
@@ -1154,7 +1178,7 @@ impl ProcessWorker {
         cancellation: &Cancellation,
     ) -> io::Result<Response> {
         use io::Read;
-        let (read, write) = rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC)?;
+        let (read, write) = super::process::cloexec_pipe()?;
         let deadline = Instant::now() + super::WALL_TIME_LIMIT;
         wire::send(&self.socket, file, &write, operation)?;
         drop(write);
@@ -1236,5 +1260,6 @@ impl Drop for ProcessWorker {
     }
 }
 
-#[cfg(test)]
+/// The worker pool runs only inside bubblewrap; off Linux `sandbox::tests` covers the refusal.
+#[cfg(all(test, target_os = "linux"))]
 mod tests;

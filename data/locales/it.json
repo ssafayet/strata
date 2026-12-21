@@ -1366,6 +1366,7 @@
   "Problem": "Problema",
   "A sample image rendered in the sandbox.": "Un’immagine di esempio è stata elaborata nella sandbox.",
   "Bubblewrap (bwrap) isn't installed, so no thumbnails or previews can be shown.": "Bubblewrap (bwrap) non è installato, quindi non è possibile mostrare miniature né anteprime.",
+  "This system has no preview sandbox, so no thumbnails or previews can be shown.": "Questo sistema non ha una sandbox delle anteprime, quindi non è possibile mostrare miniature né anteprime.",
   "The sandbox couldn't start. Unprivileged user namespaces may be disabled or restricted, for example by AppArmor.": "Impossibile avviare la sandbox. I namespace utente non privilegiati potrebbero essere disattivati o limitati, ad esempio da AppArmor.",
   "The sandbox worker exited before it was ready.": "Il worker della sandbox è terminato prima di essere pronto.",
   "Thumbnails reuse sandboxed worker processes.": "Le miniature riutilizzano processi isolati.",

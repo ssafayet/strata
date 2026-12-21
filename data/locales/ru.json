@@ -1366,6 +1366,7 @@
   "Problem": "Проблема",
   "A sample image rendered in the sandbox.": "Образец изображения отрисован в песочнице.",
   "Bubblewrap (bwrap) isn't installed, so no thumbnails or previews can be shown.": "Bubblewrap (bwrap) не установлен, поэтому миниатюры и предпросмотр недоступны.",
+  "This system has no preview sandbox, so no thumbnails or previews can be shown.": "В этой системе нет песочницы предпросмотра, поэтому миниатюры и предпросмотр недоступны.",
   "The sandbox couldn't start. Unprivileged user namespaces may be disabled or restricted, for example by AppArmor.": "Не удалось запустить песочницу. Возможно, непривилегированные пространства имён пользователей отключены или ограничены, например AppArmor.",
   "The sandbox worker exited before it was ready.": "Процесс песочницы завершился до готовности.",
   "Thumbnails reuse sandboxed worker processes.": "Миниатюры создаются повторно используемыми изолированными процессами.",

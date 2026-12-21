@@ -4,8 +4,12 @@ use super::*;
 use crate::media::{Decoder, Packet};
 use std::{io::Cursor, os::unix::net::UnixStream, thread};
 
+// These decode through FFmpeg under util-linux's prlimit, the Linux helper runtime.
+#[cfg(target_os = "linux")]
 mod audio;
+#[cfg(target_os = "linux")]
 mod playback;
+#[cfg(target_os = "linux")]
 mod runtime;
 mod webp;
 
@@ -17,6 +21,7 @@ fn meta(bytes: &[u8], size: MediaPreviewSize, start: u32) -> io::Result<Input> {
     super::metadata(bytes, size, start, ProbeMode::Playback)
 }
 
+#[cfg(target_os = "linux")]
 fn ffmpeg(args: &[&str], out: &Path) {
     let mut c = Command::new("ffmpeg");
     c.args(["-nostdin", "-v", "error"]).args(args).arg(out);
@@ -26,11 +31,13 @@ fn ffmpeg(args: &[&str], out: &Path) {
     assert!(r.status.success(), "{c:?}");
 }
 
+#[cfg(target_os = "linux")]
 fn ff(spec: &str, out: &Path) {
     let args: Vec<_> = spec.split_whitespace().collect();
     ffmpeg(&args, out);
 }
 
+#[cfg(target_os = "linux")]
 fn fixture(path: &Path, size: &str, rate: u32, secs: u32, audio: bool) {
     let mut spec = format!("-f lavfi -i testsrc2=size={size}:rate={rate}:duration={secs}");
     if audio {
@@ -91,6 +98,7 @@ fn assert_stops_on_close(path: &Path) {
     assert!(w.join().expect("j").is_err());
 }
 
+#[cfg(target_os = "linux")]
 fn audible(block: &[u8]) -> bool {
     block.iter().any(|&s| s != 0)
 }

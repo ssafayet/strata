@@ -76,7 +76,7 @@ impl Renderer {
 pub(super) fn spawn_renderer(command: &mut Command) -> io::Result<Renderer> {
     use std::os::unix::process::CommandExt;
 
-    let (info, info_end) = rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC)?;
+    let (info, info_end) = cloexec_pipe()?;
     command.stderr(Stdio::from(info_end));
     let spawned = command.process_group(0).spawn();
     // Drops the parent's write end, or the pipe never reports bubblewrap's exit.
@@ -85,9 +85,7 @@ pub(super) fn spawn_renderer(command: &mut Command) -> io::Result<Renderer> {
     let mut report = Vec::new();
     let namespace_pid = namespace_init(&info, &child, &mut report);
     let namespace_reported = namespace_pid.is_some();
-    let init = namespace_pid.and_then(|pid| {
-        rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty()).ok()
-    });
+    let init = namespace_pid.and_then(pidfd);
     Ok(Renderer {
         child,
         init,
@@ -169,8 +167,37 @@ fn reported_init(report: &[u8]) -> Option<Pid> {
 
 /// `None` on kernels without pidfd support; wait loops fall back to interval polling.
 pub(super) fn child_pidfd(child: &Child) -> Option<rustix::fd::OwnedFd> {
-    let pid = rustix::process::Pid::from_raw(i32::try_from(child.id()).ok()?)?;
+    pidfd(Pid::from_raw(i32::try_from(child.id()).ok()?)?)
+}
+
+#[cfg(target_os = "linux")]
+fn pidfd(pid: Pid) -> Option<rustix::fd::OwnedFd> {
     rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty()).ok()
+}
+
+/// Only Linux has pidfds; callers poll on an interval instead.
+#[cfg(not(target_os = "linux"))]
+fn pidfd(_pid: Pid) -> Option<rustix::fd::OwnedFd> {
+    None
+}
+
+/// A pipe whose two ends close on exec: the read end, then the write end.
+#[cfg(target_os = "linux")]
+pub(super) fn cloexec_pipe() -> io::Result<(rustix::fd::OwnedFd, rustix::fd::OwnedFd)> {
+    Ok(rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC)?)
+}
+
+/// A pipe whose two ends close on exec: the read end, then the write end.
+///
+/// Without `pipe2`, close-on-exec is set after creation, so a fork on another thread in
+/// between could inherit an end. Helpers start only after `bubblewrap()`, which refuses here.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn cloexec_pipe() -> io::Result<(rustix::fd::OwnedFd, rustix::fd::OwnedFd)> {
+    let (read, write) = rustix::pipe::pipe()?;
+    for end in [&read, &write] {
+        rustix::io::fcntl_setfd(end, rustix::io::FdFlags::CLOEXEC)?;
+    }
+    Ok((read, write))
 }
 
 fn wait_step(pidfd: Option<&rustix::fd::OwnedFd>, deadline: Instant) {

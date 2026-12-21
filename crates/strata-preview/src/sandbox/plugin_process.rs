@@ -713,9 +713,7 @@ pub fn run_sandboxed(
     request: &PluginProcessRequest,
     cancel: &Cancellation,
 ) -> Result<PluginProcessOutput, PluginProcessError> {
-    let bwrap = crate::trusted_command::resolve_unprivileged("bwrap").map_err(|error| {
-        PluginProcessError::SandboxUnavailable(super::sandbox_unavailable(&error))
-    })?;
+    let bwrap = super::bubblewrap().map_err(PluginProcessError::SandboxUnavailable)?;
     run_sandboxed_with_bwrap(Some(&bwrap), runtime::current(), request, cancel)
 }
 

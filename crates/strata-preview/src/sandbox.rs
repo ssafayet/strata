@@ -44,7 +44,7 @@ pub use operation::{
     ParseOperation, PdfPreviewError, PdfRenderSize,
 };
 pub use output::png_dimensions;
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 use output::{OutputError, prune_orphaned_private_outputs};
 use output::{
     PrivateOutput, archive_output_error, read_metadata, read_private_output, valid_output,
@@ -237,8 +237,7 @@ fn spawn_sandboxed(request: &ParseRequest<'_>, output: &PrivateOutput) -> Result
     let running_executable = PathBuf::from(format!("/proc/{}/exe", std::process::id()));
     let executable =
         resolve_renderer_executable(&current_executable, &running_executable, output.path())?;
-    let bwrap = crate::trusted_command::resolve_unprivileged("bwrap")
-        .map_err(|error| sandbox_unavailable(&error))?;
+    let bwrap = bubblewrap()?;
     let devices = Vec::new();
     let mut command = SandboxCommand {
         bwrap: &bwrap,
@@ -494,8 +493,15 @@ fn parse_canonical(
     read_parse_output(request.operation, output.path())
 }
 
+/// Secrets are staged only for a sandboxed renderer, which this system cannot start.
+#[cfg(not(target_os = "linux"))]
+pub fn stage_secret_anon(_secret: &[u8]) -> Result<rustix::fd::OwnedFd, String> {
+    Err(no_sandbox_on_this_system())
+}
+
 // A memfd avoids named-file residue and dependence on TMPDIR's O_TMPFILE support.
 // CLOEXEC prevents unrelated children from inheriting it before the renderer spawns.
+#[cfg(target_os = "linux")]
 pub fn stage_secret_anon(secret: &[u8]) -> Result<rustix::fd::OwnedFd, String> {
     use rustix::fs::{MemfdFlags, Mode, fchmod, memfd_create};
     use std::io::{Seek, Write};
@@ -537,6 +543,27 @@ fn with_diagnostics_pointer(reason: String) -> String {
 /// Matches the pointer as a suffix, so every translation must lead with `%{reason}`.
 pub fn points_to_diagnostics(message: &str) -> bool {
     message.ends_with(with_diagnostics_pointer(String::new()).trim())
+}
+
+/// Bubblewrap, the only confinement Strata has for its helpers.
+///
+/// Off Linux nothing confines a helper, so every native parser stays unavailable rather than
+/// running unconfined (docs/macos-port.md, Phase 3).
+pub(crate) fn bubblewrap() -> Result<PathBuf, String> {
+    #[cfg(target_os = "linux")]
+    let found = crate::trusted_command::resolve_unprivileged("bwrap")
+        .map_err(|error| sandbox_unavailable(&error));
+    #[cfg(not(target_os = "linux"))]
+    let found = Err(no_sandbox_on_this_system());
+    found
+}
+
+/// Why nothing is previewed on a system Strata has no helper confinement for.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn no_sandbox_on_this_system() -> String {
+    with_diagnostics_pointer(crate::i18n::tr(
+        "This system has no preview sandbox, so no thumbnails or previews can be shown.",
+    ))
 }
 
 /// Fixed text for a missing or untrusted bubblewrap; the detail names system directories.
