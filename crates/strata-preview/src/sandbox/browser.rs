@@ -703,13 +703,16 @@ pub fn worker_support() -> WorkerSupport {
     static LANDLOCK_SUPPORTED: OnceLock<bool> = OnceLock::new();
     let landlock = *LANDLOCK_SUPPORTED.get_or_init(|| {
         #[cfg(target_os = "linux")]
-        let supported = worker::supported();
-        #[cfg(not(target_os = "linux"))]
-        let supported = false;
-        if !supported {
-            tracing::warn!("Landlock ABI 3 unavailable; retaining one-shot sandboxes");
+        {
+            let supported = worker::supported();
+            if !supported {
+                tracing::warn!("Landlock ABI 3 unavailable; retaining one-shot sandboxes");
+            }
+            supported
         }
-        supported
+        // Landlock is Linux's; elsewhere there are no workers to warn about.
+        #[cfg(not(target_os = "linux"))]
+        false
     });
     if !landlock {
         WorkerSupport::LandlockUnavailable
