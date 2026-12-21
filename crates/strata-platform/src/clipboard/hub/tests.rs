@@ -841,3 +841,31 @@ fn rune_bridge_read_files_fails_gone_when_the_selection_changes_mid_read() {
     assert_eq!(rig.read_files_sync(Limits::default()), Err(ReadError::Gone));
     ops.state.lock().unwrap().read_hook = None;
 }
+
+#[test]
+fn the_macos_substrate_takes_runes_pasteboard_route_and_settles_writes_at_once() {
+    let appkit = Transfer::stub_for_test(Status {
+        backend: transfer::APPKIT,
+        shared: false,
+        own: false,
+        data_control: None,
+        unsupported: None,
+        x11: false,
+    });
+    let (route, status) = resolve_route(&appkit, "clip-appkit").expect("a pasteboard route");
+    assert_eq!(route, Route::DataDevice);
+    assert!(use_rune_device(route, TestRoute::default()));
+    assert_eq!(status.backend, transfer::APPKIT);
+
+    let settled = Arc::new(AtomicBool::new(false));
+    let flag = settled.clone();
+    assert!(appkit.sync_on_focused(Box::new(move || flag.store(true, Ordering::SeqCst))));
+    assert!(
+        settled.load(Ordering::SeqCst),
+        "the write's echo check runs at once"
+    );
+
+    // A Wayland substrate without its display settles nothing.
+    let unbound = stub_transfer(true, None);
+    assert!(!unbound.sync_on_focused(Box::new(|| {})));
+}

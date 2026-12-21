@@ -181,7 +181,10 @@ pub(super) fn set_diagnostics(f: Diag) {
 /// The route the clipboard takes, best first, and what it can do.
 fn route_of(t: &Transfer) -> Result<(Route, Status), Error> {
     let s = t.status();
-    let route = if s.data_control.is_some() {
+    // Rune's clipboard is the general pasteboard on macOS.
+    let route = if s.backend == crate::transfer::APPKIT {
+        Route::DataDevice
+    } else if s.data_control.is_some() {
         Route::DataControl
     } else if s.shared {
         Route::DataDevice

@@ -164,8 +164,14 @@ pub(crate) fn drop_target_by_point(app: &App, el: El, key: &str, zoned: PointZon
     app.dnd.wiring.drop_target_by_point(el, key, zoned)
 }
 
+/// The drag-and-drop shim serves Wayland and X11 windows. Elsewhere (macOS) the window stays
+/// unbound, so drops and drags go through Rune's own (`Binder::rune`).
+const SHIM_DRAG_AND_DROP: bool = cfg!(target_os = "linux");
+
 pub(crate) fn bind(app: &mut App, p1: strata_platform::dnd::Dnd<App>) {
-    app.dnd.wiring.bind_windowed(p1);
+    if SHIM_DRAG_AND_DROP {
+        app.dnd.wiring.bind_windowed(p1);
+    }
 }
 
 pub(crate) fn window_focus(app: &App, focused: bool) {
@@ -177,6 +183,9 @@ pub(crate) fn attach(
     window: &WindowHandle,
     handle: &AppHandle<App>,
 ) {
+    if !SHIM_DRAG_AND_DROP {
+        return;
+    }
     if let Err(error) = p1.attach(window, handle) {
         tracing::warn!(%error, "unable to attach system drag and drop");
     }

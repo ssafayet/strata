@@ -20,4 +20,6 @@ run() {
 }
 
 run strata-fs sys::macos adapters::volume::mount_watch::macos
-run strata-app plugins::unix_http
+run strata-platform clipboard::hub::tests::the_macos_substrate
+run strata-desktop keys::table::tests keys::xkb::tests
+run strata-app plugins::unix_http commands::press theme::tests::curated_pairs
