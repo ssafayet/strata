@@ -2,7 +2,9 @@
 
 use std::os::fd::AsFd;
 
-use rustix::fs::{AtFlags, Mode, OFlags, StatxFlags};
+use rustix::fs::{Mode, OFlags};
+
+use crate::sys::StatxFlags;
 
 use super::{FsEnvironment, System};
 use crate::adapters::volume::{MountTable, MountType, mount_watch};
@@ -20,9 +22,10 @@ fn mount_types_come_from_the_table_the_watcher_read() {
                     Mode::empty(),
                 )
                 .expect("fixture folder");
-                let id = rustix::fs::statx(&folder, "", AtFlags::EMPTY_PATH, StatxFlags::MNT_ID)
-                    .expect("mount id")
-                    .stx_mnt_id;
+                let id =
+                    crate::sys::statx(&folder, "", crate::sys::AT_EMPTY_PATH, StatxFlags::MNT_ID)
+                        .expect("mount id")
+                        .stx_mnt_id;
                 let fs_type = || {
                     System
                         .mount_type(folder.as_fd())

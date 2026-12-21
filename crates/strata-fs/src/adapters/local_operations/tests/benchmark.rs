@@ -39,8 +39,8 @@ impl Benchmark {
         Ok(root)
     }
     pub(super) fn sync(&self) -> Result<(), Box<dyn Error>> {
-        use rustix::fs::{Mode, OFlags, open, syncfs};
-        syncfs(open(
+        use rustix::fs::{Mode, OFlags, open};
+        crate::sys::sync_fs(open(
             &self.root,
             OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
             Mode::empty(),

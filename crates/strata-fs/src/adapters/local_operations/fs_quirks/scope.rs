@@ -9,7 +9,7 @@ pub struct FsQuirks {
 impl FsQuirks {
     pub fn install(root: &Path, quirks: Quirks) -> Self {
         let mount_id =
-            rustix::fs::statx(rustix::fs::CWD, root, AtFlags::empty(), StatxFlags::MNT_ID)
+            crate::sys::statx(rustix::fs::CWD, root, AtFlags::empty(), StatxFlags::MNT_ID)
                 .ok()
                 .filter(|stat| {
                     StatxFlags::from_bits_retain(stat.stx_mask).contains(StatxFlags::MNT_ID)
@@ -187,10 +187,8 @@ impl State {
 }
 
 pub fn still_open(fd: RawFd, name: &Path, key: (u64, u64)) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    let link = format!("/proc/self/fd/{fd}");
-    std::fs::read_link(&link).is_ok_and(|opened| opened == name)
-        && std::fs::metadata(&link).is_ok_and(|file| (file.dev(), file.ino()) == key)
+    crate::sys::raw_fd_target(fd)
+        .is_some_and(|(opened, identity)| opened == name && identity == key)
 }
 
 /// A bare `*` also matches calls that name nothing.

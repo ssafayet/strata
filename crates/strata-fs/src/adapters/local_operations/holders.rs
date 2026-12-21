@@ -11,9 +11,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::sys::StatxFlags;
+#[cfg(target_os = "linux")]
 use gio::prelude::AppInfoExt;
 use rustix::{
-    fs::{AtFlags, Mode, OFlags, StatxFlags},
+    fs::{AtFlags, Mode, OFlags},
     io::Errno,
 };
 
@@ -36,7 +38,7 @@ pub(super) fn find(fs: &dyn FsOps, at: Entry<'_>, leftovers: &[OsString]) -> Opt
     let folder = fs
         .open_at(
             at,
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
             Mode::empty(),
             None,
         )
@@ -117,9 +119,9 @@ impl Target {
     fn read(folder: BorrowedFd<'_>, leftovers: &[OsString]) -> Option<Self> {
         let fields = StatxFlags::INO | StatxFlags::MNT_ID;
         let stat = |name: &OsStr, flags| {
-            rustix::fs::statx(folder, name, flags | AtFlags::STATX_DONT_SYNC, fields).ok()
+            crate::sys::statx(folder, name, flags | crate::sys::AT_STATX_DONT_SYNC, fields).ok()
         };
-        let own = stat(OsStr::new(""), AtFlags::EMPTY_PATH)?;
+        let own = stat(OsStr::new(""), crate::sys::AT_EMPTY_PATH)?;
         Some(Self {
             folder: opened_path(folder).ok()?,
             mount_id: own.stx_mnt_id,
@@ -265,18 +267,39 @@ fn parent_group_session(pid: u32) -> Option<(u32, u32, u32)> {
 }
 
 fn app_name(pid: u32) -> Option<String> {
-    let named = |info: Option<gio_unix::DesktopAppInfo>| info.map(|info| info.name().to_string());
     let cgroup =
         |pid: &str| std::fs::read_to_string(format!("/proc/{pid}/cgroup")).unwrap_or_default();
     app_ids(&cgroup(&pid.to_string()), &cgroup("self"))
         .into_iter()
-        .find_map(|id| named(gio_unix::DesktopAppInfo::new(&format!("{id}.desktop"))))
+        .find_map(|id| desktop_app_name(DesktopEntry::Id(&format!("{id}.desktop"))))
         .or_else(|| {
             let environ = std::fs::read(format!("/proc/{pid}/environ")).ok()?;
-            named(gio_unix::DesktopAppInfo::from_filename(
-                launched_desktop_file(&environ, pid)?,
-            ))
+            desktop_app_name(DesktopEntry::File(&launched_desktop_file(&environ, pid)?))
         })
+}
+
+#[cfg_attr(
+    not(target_os = "linux"),
+    expect(dead_code, reason = "only Linux reads desktop entries")
+)]
+enum DesktopEntry<'a> {
+    Id(&'a str),
+    File(&'a Path),
+}
+
+#[cfg(target_os = "linux")]
+fn desktop_app_name(entry: DesktopEntry<'_>) -> Option<String> {
+    let info = match entry {
+        DesktopEntry::Id(id) => gio_unix::DesktopAppInfo::new(id),
+        DesktopEntry::File(path) => gio_unix::DesktopAppInfo::from_filename(path),
+    };
+    info.map(|info| info.name().to_string())
+}
+
+/// Desktop entries are a freedesktop.org convention; macOS has none.
+#[cfg(not(target_os = "linux"))]
+fn desktop_app_name(_entry: DesktopEntry<'_>) -> Option<String> {
+    None
 }
 
 pub(super) fn app_ids(cgroup: &str, own: &str) -> Vec<String> {

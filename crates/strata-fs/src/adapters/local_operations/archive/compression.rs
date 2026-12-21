@@ -672,9 +672,9 @@ fn open_archive_source<Fd: AsFd>(parent: &Fd, name: &OsStr) -> Result<ArchiveSou
                         | rustix::fs::OFlags::CLOEXEC,
                     rustix::fs::Mode::empty(),
                     Some(
-                        rustix::fs::ResolveFlags::BENEATH
-                            | rustix::fs::ResolveFlags::NO_SYMLINKS
-                            | rustix::fs::ResolveFlags::NO_MAGICLINKS,
+                        crate::sys::ResolveFlags::BENEATH
+                            | crate::sys::ResolveFlags::NO_SYMLINKS
+                            | crate::sys::ResolveFlags::NO_MAGICLINKS,
                     ),
                 )
                 .map(std::fs::File::from)

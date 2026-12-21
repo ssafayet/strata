@@ -78,7 +78,7 @@ impl Scope {
 }
 
 pub fn host_mount_type(mount_id: Option<u64>, root: &Path) -> Option<MountType> {
-    let table = MountTable::parse(std::fs::read("/proc/self/mountinfo").ok()?);
+    let table = MountTable::parse(crate::adapters::volume::read_host_mountinfo().ok()?);
     let mount = match mount_id {
         Some(id) => table.mount_of(id),
         None => table.mount_at(root),

@@ -403,10 +403,12 @@ fn build_deep_dir(
     depth: usize,
     component: &str,
 ) -> Result<std::os::fd::OwnedFd, Box<dyn Error>> {
-    use rustix::fs::{Mode, OFlags, mkdirat, open, openat};
+    use rustix::fs::{Mode, OFlags, mkdirat};
+
+    use crate::sys::{open, openat};
     let mut current = open(
         base,
-        OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
         Mode::empty(),
     )?;
     for index in 0..depth {
@@ -415,7 +417,7 @@ fn build_deep_dir(
         current = openat(
             &current,
             &name,
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
             Mode::empty(),
         )?;
     }

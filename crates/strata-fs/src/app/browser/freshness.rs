@@ -18,6 +18,12 @@ use crate::services::StampAnswer;
 
 use super::Browser;
 
+/// A clock that keeps counting while the machine sleeps.
+#[cfg(target_os = "linux")]
+const BOOT_CLOCK: rustix::time::ClockId = rustix::time::ClockId::Boottime;
+/// macOS's monotonic clock counts sleep, as Linux's boot clock does.
+#[cfg(not(target_os = "linux"))]
+const BOOT_CLOCK: rustix::time::ClockId = rustix::time::ClockId::Monotonic;
 const FOCUSED_INTERVAL: Duration = Duration::from_secs(3);
 const VISIBLE_INTERVAL: Duration = Duration::from_secs(15);
 const RELIST_DUTY: u32 = 10;
@@ -221,8 +227,7 @@ impl Browser {
         if let Some((_, booted)) = self.freshness.clock.get() {
             return booted;
         }
-        Duration::try_from(rustix::time::clock_gettime(rustix::time::ClockId::Boottime))
-            .unwrap_or_default()
+        Duration::try_from(rustix::time::clock_gettime(BOOT_CLOCK)).unwrap_or_default()
     }
 
     fn check_interval(&self, unchanged: u32) -> Duration {

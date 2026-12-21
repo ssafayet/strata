@@ -211,7 +211,7 @@ impl Placement<'_> {
             let source = Entry::new(&self.source_dir, source_name);
             let _ = self
                 .fs
-                .create_exclusive(source, Mode::from_raw_mode(mode & 0o7777));
+                .create_exclusive(source, crate::sys::mode(mode & 0o7777));
             return Err(error);
         }
         Ok(())

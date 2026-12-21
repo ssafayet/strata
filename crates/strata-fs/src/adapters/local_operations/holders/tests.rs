@@ -15,9 +15,9 @@ const NFS: &str = ".nfs000000000000002a00000001";
 const FUSE: &str = ".fuse_hidden0000002a00000001";
 
 fn open_folder(path: &Path) -> Result<OwnedFd, Box<dyn Error>> {
-    Ok(rustix::fs::open(
+    Ok(crate::sys::open(
         path,
-        OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
         Mode::empty(),
     )?)
 }

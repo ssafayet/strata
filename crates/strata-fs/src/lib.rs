@@ -19,5 +19,6 @@ pub mod app;
 pub mod child_environment;
 pub mod services;
 pub mod startup;
+pub(crate) mod sys;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;

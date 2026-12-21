@@ -383,11 +383,12 @@ fn gives_file_handles() -> io::Result<bool> {
 }
 
 fn forced_mode(path: &Path) -> io::Result<u32> {
-    use rustix::fs::{AtFlags, CWD, StatxFlags};
-    let stat = rustix::fs::statx(
+    use crate::sys::StatxFlags;
+    use rustix::fs::{AtFlags, CWD};
+    let stat = crate::sys::statx(
         CWD,
         path,
-        AtFlags::SYMLINK_NOFOLLOW | AtFlags::STATX_FORCE_SYNC,
+        AtFlags::SYMLINK_NOFOLLOW | crate::sys::AT_STATX_FORCE_SYNC,
         StatxFlags::TYPE | StatxFlags::MODE,
     )?;
     Ok(u32::from(stat.stx_mode))

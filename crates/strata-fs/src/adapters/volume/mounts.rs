@@ -398,6 +398,15 @@ pub(super) fn mountinfo_for_test() -> Option<String> {
         .clone()
 }
 
+/// This system's mount table in `/proc/self/mountinfo`'s format, ignoring test overrides.
+pub(crate) fn read_host_mountinfo() -> std::io::Result<Vec<u8>> {
+    #[cfg(target_os = "linux")]
+    let mountinfo = std::fs::read("/proc/self/mountinfo");
+    #[cfg(target_os = "macos")]
+    let mountinfo = super::mount_watch::macos::mountinfo();
+    mountinfo
+}
+
 impl MountTable {
     pub(crate) fn current() -> Self {
         crate::util::ui_thread::assert_off();
@@ -405,7 +414,7 @@ impl MountTable {
         if let Some(mountinfo) = mountinfo_for_test() {
             return Self::parse(mountinfo);
         }
-        std::fs::read("/proc/self/mountinfo")
+        read_host_mountinfo()
             .map(Self::parse)
             .unwrap_or_else(|_| Self::parse(b""))
     }

@@ -115,12 +115,11 @@ pub(super) fn copy_rec_with(
 }
 
 pub(super) fn make_fifo(path: &Path, mode: u32) -> io::Result<()> {
-    rustix::fs::mknodat(
+    crate::sys::mknodat(
         rustix::fs::CWD,
         path,
         rustix::fs::FileType::Fifo,
-        rustix::fs::Mode::from_raw_mode(mode),
-        0,
+        crate::sys::mode(mode),
     )?;
     Ok(())
 }

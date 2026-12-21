@@ -422,7 +422,7 @@ impl Drop for CreatedFolder<'_> {
         };
         if let Ok(parent) = fs().open_path(
             parent.as_os_str(),
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
             Mode::empty(),
         ) {
             let _ = fs().unlink(Entry::new(&parent, name), AtFlags::REMOVEDIR);

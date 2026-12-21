@@ -5,7 +5,7 @@ use crate::services::{Attributes, Evidence, IdentityTraits, InodeNumbers, ItemId
 use std::{
     ffi::{OsStr, OsString},
     io,
-    os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd},
+    os::fd::{AsFd, BorrowedFd, OwnedFd},
     path::{Path, PathBuf},
 };
 
@@ -48,9 +48,9 @@ impl LocalFileIdentity {
 
     pub(super) fn from_stat(stat: &rustix::fs::Stat) -> Self {
         Self {
-            device: stat.st_dev,
+            device: crate::sys::device(stat.st_dev),
             inode: stat.st_ino,
-            kind: rustix::fs::FileType::from_raw_mode(stat.st_mode),
+            kind: crate::sys::file_type(crate::sys::raw_mode(stat.st_mode)),
             birth: None,
             handle: None,
         }
@@ -176,9 +176,7 @@ impl Pinned {
         let pin = OffMain::new(
             fs.open_at(
                 entry,
-                rustix::fs::OFlags::PATH
-                    | rustix::fs::OFlags::NOFOLLOW
-                    | rustix::fs::OFlags::CLOEXEC,
+                crate::sys::O_PATH | rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::CLOEXEC,
                 rustix::fs::Mode::empty(),
                 None,
             )
@@ -253,6 +251,8 @@ pub(super) fn identity_at_path(path: &Path) -> Option<ItemIdentity> {
     ))
 }
 
+/// A digest of the entry's file handle, which outlives renames and inode reuse.
+#[cfg(target_os = "linux")]
 #[expect(unsafe_code, reason = "rustix has no name_to_handle_at")]
 pub(super) fn file_handle(dir: BorrowedFd<'_>, name: &OsStr) -> Result<u64, rustix::io::Errno> {
     use rustix::io::Errno;
@@ -280,7 +280,7 @@ pub(super) fn file_handle(dir: BorrowedFd<'_>, name: &OsStr) -> Result<u64, rust
     // `path` is NUL-terminated, and every pointer outlives the call, which keeps none of them.
     let result = unsafe {
         libc::name_to_handle_at(
-            dir.as_raw_fd(),
+            std::os::fd::AsRawFd::as_raw_fd(&dir),
             path.as_ptr(),
             std::ptr::from_mut(&mut handle).cast::<libc::file_handle>(),
             &raw mut mount_id,
@@ -298,6 +298,12 @@ pub(super) fn file_handle(dir: BorrowedFd<'_>, name: &OsStr) -> Result<u64, rust
     handle.handle_type.hash(&mut digest);
     bytes.hash(&mut digest);
     Ok(digest.finish())
+}
+
+/// macOS has no file handles; callers then identify entries by device and inode alone.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn file_handle(_dir: BorrowedFd<'_>, _name: &OsStr) -> Result<u64, rustix::io::Errno> {
+    Err(rustix::io::Errno::OPNOTSUPP)
 }
 
 pub(super) fn retry_local_open(
@@ -325,9 +331,9 @@ pub(in crate::adapters) fn open_local_child_directory<Fd: AsFd>(
                 | rustix::fs::OFlags::CLOEXEC,
             rustix::fs::Mode::empty(),
             Some(
-                rustix::fs::ResolveFlags::BENEATH
-                    | rustix::fs::ResolveFlags::NO_SYMLINKS
-                    | rustix::fs::ResolveFlags::NO_MAGICLINKS,
+                crate::sys::ResolveFlags::BENEATH
+                    | crate::sys::ResolveFlags::NO_SYMLINKS
+                    | crate::sys::ResolveFlags::NO_MAGICLINKS,
             ),
         )
     })
@@ -357,7 +363,7 @@ pub(super) fn open_local_parent_directory(parent_path: &Path) -> Result<OwnedFd,
     let root = fs()
         .open_path(
             OsStr::new("/"),
-            rustix::fs::OFlags::PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
+            crate::sys::O_PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
             rustix::fs::Mode::empty(),
         )
         .map_err(|error| {
@@ -376,9 +382,9 @@ pub(super) fn open_local_parent_directory(parent_path: &Path) -> Result<OwnedFd,
     retry_local_open(|| {
         fs().open_at(
             Entry::new(&root, relative.as_os_str()),
-            rustix::fs::OFlags::PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
+            crate::sys::O_PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
             rustix::fs::Mode::empty(),
-            Some(rustix::fs::ResolveFlags::IN_ROOT | rustix::fs::ResolveFlags::NO_MAGICLINKS),
+            Some(crate::sys::ResolveFlags::IN_ROOT | crate::sys::ResolveFlags::NO_MAGICLINKS),
         )
     })
     .map_err(|error| {
@@ -404,7 +410,7 @@ pub(super) fn open_local_parent_beneath(
     let root = fs()
         .open_path(
             allowed_root.as_os_str(),
-            rustix::fs::OFlags::PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
+            crate::sys::O_PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
             rustix::fs::Mode::empty(),
         )
         .map_err(|error| {
@@ -423,13 +429,13 @@ pub(super) fn open_local_parent_beneath(
     retry_local_open(|| {
         fs().open_at(
             Entry::new(&root, relative.as_os_str()),
-            rustix::fs::OFlags::PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
+            crate::sys::O_PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
             rustix::fs::Mode::empty(),
             Some(
-                rustix::fs::ResolveFlags::BENEATH
-                    | rustix::fs::ResolveFlags::NO_SYMLINKS
-                    | rustix::fs::ResolveFlags::NO_MAGICLINKS
-                    | rustix::fs::ResolveFlags::NO_XDEV,
+                crate::sys::ResolveFlags::BENEATH
+                    | crate::sys::ResolveFlags::NO_SYMLINKS
+                    | crate::sys::ResolveFlags::NO_MAGICLINKS
+                    | crate::sys::ResolveFlags::NO_XDEV,
             ),
         )
     })
@@ -445,7 +451,7 @@ pub(super) fn open_local_parent_beneath(
 
 pub(super) fn opened_path(fd: BorrowedFd<'_>) -> io::Result<PathBuf> {
     assert_off_main_thread();
-    std::fs::read_link(format!("/proc/self/fd/{}", fd.as_raw_fd()))
+    crate::sys::opened_path(fd)
 }
 
 pub(super) fn os_error_text(error: impl Into<io::Error>) -> String {

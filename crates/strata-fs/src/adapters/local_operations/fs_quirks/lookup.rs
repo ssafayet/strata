@@ -3,7 +3,7 @@
 use super::*;
 
 pub fn path_of(dir: BorrowedFd<'_>) -> Option<PathBuf> {
-    std::fs::read_link(format!("/proc/self/fd/{}", dir.as_raw_fd())).ok()
+    crate::sys::opened_path(dir).ok()
 }
 
 /// The basename an fd-only call logs; `#<inode> (deleted)` for an unnamed file.
@@ -114,15 +114,14 @@ pub fn recreated(path: &Path) {
         *scope.state().births.entry(parent.join(name)).or_default() += 1;
     }
     if let Ok(stat) = rustix::fs::lstat(path) {
-        let key = (stat.st_dev, stat.st_ino);
+        let key = (crate::sys::device(stat.st_dev), stat.st_ino);
         scope.state().recorded_births.remove(&key);
         first_folder_births().remove(&key);
     }
 }
 
 pub fn skips_malformed_name_on_fuse(root: &Path, name: &OsStr) -> bool {
-    let skipped = name.to_str().is_none()
-        && rustix::fs::statfs(root).is_ok_and(|stat| stat.f_type == FUSE_SUPER_MAGIC);
+    let skipped = name.to_str().is_none() && crate::sys::fs_kind_at(root) == Some(FUSE_SUPER_MAGIC);
     if skipped {
         eprintln!("skipped on a FUSE base, which a malformed name can corrupt: {name:?}");
     }
@@ -148,13 +147,15 @@ pub fn evict(path: &Path) -> bool {
     let Ok(stat) = rustix::fs::lstat(path) else {
         return false;
     };
-    let held = held_by_this_process(stat.st_dev, stat.st_ino);
+    let held = held_by_this_process(crate::sys::device(stat.st_dev), stat.st_ino);
     let Some(scope) = scope_for_path(path).filter(|_| !held) else {
         return false;
     };
     {
         let mut state = scope.state();
-        state.made_up.remove(&(stat.st_dev, stat.st_ino));
+        state
+            .made_up
+            .remove(&(crate::sys::device(stat.st_dev), stat.st_ino));
         if let (Some(parent), Some(name)) = (
             path.parent().and_then(|parent| parent.canonicalize().ok()),
             path.file_name(),
@@ -168,7 +169,7 @@ pub fn evict(path: &Path) -> bool {
 pub fn hold(path: &Path) -> HoldGuard {
     let scope = scope_for_path(path).expect("a scope holding the file");
     let stat = rustix::fs::lstat(path).expect("the held file");
-    let key = (stat.st_dev, stat.st_ino);
+    let key = (crate::sys::device(stat.st_dev), stat.st_ino);
     let mut state = scope.state();
     *state.holds.entry(key).or_default() += 1;
     if let Ok(path) = path.canonicalize() {

@@ -89,7 +89,7 @@ fn native_enumeration_names_symlinks_budgets_hidden_safety_and_fences() -> Resul
     // Hostile FIFO/symlink .hidden safety + missing/pre-cancelled errors.
     let hostile = tempfile::tempdir()?;
     let hfile = hostile.path().join(".hidden");
-    rustix::fs::mkfifoat(
+    crate::sys::mkfifoat(
         rustix::fs::CWD,
         &hfile,
         rustix::fs::Mode::from_bits_truncate(0o600),

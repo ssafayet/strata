@@ -164,13 +164,13 @@ fn open_pinned_directory<Fd: AsFd>(parent: &Fd, name: &OsStr) -> Result<OwnedFd,
     retry_local_open(|| {
         fs().open_at(
             Entry::new(parent, name),
-            rustix::fs::OFlags::PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
+            crate::sys::O_PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
             rustix::fs::Mode::empty(),
             Some(
-                rustix::fs::ResolveFlags::BENEATH
-                    | rustix::fs::ResolveFlags::NO_SYMLINKS
-                    | rustix::fs::ResolveFlags::NO_MAGICLINKS
-                    | rustix::fs::ResolveFlags::NO_XDEV,
+                crate::sys::ResolveFlags::BENEATH
+                    | crate::sys::ResolveFlags::NO_SYMLINKS
+                    | crate::sys::ResolveFlags::NO_MAGICLINKS
+                    | crate::sys::ResolveFlags::NO_XDEV,
             ),
         )
     })
