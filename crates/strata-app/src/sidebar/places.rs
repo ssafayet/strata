@@ -479,6 +479,16 @@ fn standard_place_chord_key(id: &str) -> Option<Command> {
     }
 }
 
+/// `network:///` is GVfs's, which only freedesktop.org systems have.
+const HAS_NETWORK_BROWSING: bool = cfg!(target_os = "linux");
+
+/// The name the system gives the videos folder: macOS calls it Movies.
+const VIDEOS_NAME: &str = if cfg!(target_os = "macos") {
+    "Movies"
+} else {
+    "Videos"
+};
+
 /// One built-in place, or none when the settings hide it or it has no folder.
 fn place(
     id: &'static str,
@@ -499,13 +509,16 @@ fn place(
             let place = with_place_keycap(place, GO_TRASH);
             (place, Location::uri("trash:///"), Navigation::Direct)
         }),
-        "network" => (!environment.local_only && settings.sidebar_show_network).then(|| {
-            let location = Location::uri("network:///");
-            let place = Place::other(id, tr("Network"), IconName::Network)
-                .description(location.display_path());
-            let place = with_place_keycap(place, GO_NETWORK);
-            (place, location, Navigation::Validate)
-        }),
+        "network" => (HAS_NETWORK_BROWSING
+            && !environment.local_only
+            && settings.sidebar_show_network)
+            .then(|| {
+                let location = Location::uri("network:///");
+                let place = Place::other(id, tr("Network"), IconName::Network)
+                    .description(location.display_path());
+                let place = with_place_keycap(place, GO_NETWORK);
+                (place, location, Navigation::Validate)
+            }),
         "recent" => (settings.sidebar_show_recent && environment.recent).then(|| {
             let place = Place::other(id, tr("Recent"), IconName::Recent).description("recent:///");
             let place = with_place_keycap(place, GO_RECENT);
@@ -554,7 +567,7 @@ fn standard_place(
         ),
         "videos" => (
             IconName::Videos,
-            "Videos",
+            VIDEOS_NAME,
             UserDirectory::Videos,
             settings.sidebar_show_videos,
         ),
