@@ -12,7 +12,9 @@ Work lands on the `feat/macos-port` branch, behind `cfg(target_os = "macos")` or
 - [ ] **Phase 0: Feasibility spike.** Find out what breaks, and whether Rune and GLib hold up
   on macOS. See [Phase 0 findings](#phase-0-findings).
 - [ ] **Phase 1: Compile and launch.** Done so far: the core, platform, and Rune crates
-  compile, and the preview sandbox fails closed. Next: a macOS `FsOps` for `strata-fs`.
+  compile, the preview sandbox fails closed, and `strata-fs` compiles and passes clippy
+  through its `sys` layer ([design](#design-file-operations-on-macos)). Next: catalogue
+  `strata-desktop` and `strata-app`.
   Exit criteria: the workspace type-checks on `aarch64-apple-darwin`.
   The preview sandbox fails closed off Linux. Stub adapters report "unsupported". `strata ~/`
   opens a window that browses, copies, moves, and renames local files. CI checks the macOS
@@ -38,6 +40,93 @@ Deferred past the first release: `sftp://` and other GVfs locations, MTP, admini
 access (needs an `SMAppService` helper), the portal file chooser, `FileManager1`, and KDE
 Connect.
 
+## Design: file operations on macOS
+
+`strata-fs` makes its file operations race-free with Linux primitives: descriptors opened with
+`O_PATH`, lookups through `openat2` that stay beneath a folder and refuse symlinks, `statx`,
+`renameat2`, and `O_TMPFILE`. Most of them go through the `FsOps` trait in
+`adapters/local_operations/fs_ops.rs`; the rest are called directly from about 25 files.
+
+### Approach
+
+`strata-fs/src/sys.rs` gives every target the Linux vocabulary those call sites use:
+`openat2` and `ResolveFlags`, `statx` and `Statx`, the `O_PATH`-style pin, and the `AtFlags`
+it adds. Call sites change only their import path. The macOS side is `sys/macos.rs`, and its
+tests in `sys/macos/tests.rs` check each row below that says "tested".
+
+- **On Linux** `sys` re-exports `rustix`, so nothing behaves differently.
+- **On macOS** `sys` emulates each item with the closest kernel primitive, verified on
+  macOS 26 by probes. Where macOS has no equivalent, it returns the error the existing
+  fallbacks already handle, so the callers' Linux-tested fallback paths run.
+
+### Mapping
+
+| Linux | macOS | Verified |
+| --- | --- | --- |
+| `openat2(RESOLVE_BENEATH)` | `openat` with `O_RESOLVE_BENEATH` | Tested: `..`, absolute paths and escaping symlinks fail |
+| `RESOLVE_NO_SYMLINKS` | `O_NOFOLLOW_ANY` | Tested: any symlink in the path fails with `ELOOP` |
+| `RESOLVE_NO_MAGICLINKS` | Nothing to do: macOS has no `/proc` magic links | — |
+| `RESOLVE_NO_XDEV` | Compare the opened descriptor's device with the folder's | Tested: `/dev` from `/` fails |
+| `RESOLVE_IN_ROOT` | Plain resolution, accepted only from `/`, the one place Strata uses it | Tested |
+| Escape error `EXDEV` | macOS reports `ENOTCAPABLE`, mapped to `EXDEV` | Tested |
+| `O_PATH` on a folder | `O_SEARCH` | Tested: opens execute-only folders, works as an `*at` base |
+| `O_PATH` pin of any other entry | `O_EVTONLY` with `O_NONBLOCK`, plus `O_SYMLINK` for `O_NOFOLLOW` | Tested: pins FIFOs and symlinks (dangling too) without blocking; refuses devices |
+| `statx` | `fstatat` (`AT_FDONLY` for `AT_EMPTY_PATH`), without a birth time (see below) | Tested |
+| Mount id (`stx_mnt_id`) | None: `MountKey::Device` | — |
+| `/proc/self/mountinfo` | `getfsstat`, written as mountinfo lines and read again every 2 s | Tested |
+| `renameat2` `NOREPLACE`, `EXCHANGE` | `renameatx_np` `RENAME_EXCL`, `RENAME_SWAP` (in `rustix`) | Probed |
+| `statfs` `f_type` magic | `f_fstypename` mapped to the Linux magic for msdos, exfat, nfs, smbfs, ntfs and macFUSE | — |
+| `FS_CASEFOLD_FL` | Set when `pathconf(_PC_CASE_SENSITIVE)` is 0, as on default APFS | Tested |
+| `FS_IMMUTABLE_FL`, `FS_APPEND_FL` | `UF_`/`SF_IMMUTABLE`, `UF_`/`SF_APPEND` from `st_flags` | — |
+| `/proc/self/fd/N` paths | `fcntl(F_GETPATH)` | Tested |
+| `fdatasync`, `syncfs` | `fcntl(F_FULLFSYNC)`, which also flushes the drive's cache | — |
+| `mknodat`, `mkfifoat` | `libc` calls; a regular file is an exclusive create | Tested |
+| `CLOCK_BOOTTIME` | `CLOCK_MONOTONIC`, which keeps counting during sleep on macOS | — |
+
+Unsupported on macOS, each with an existing fallback:
+
+- `O_TMPFILE` and linking a descriptor (`AT_EMPTY_PATH`, `/proc/self/fd`): `EOPNOTSUPP`, so
+  copies stage under a named temporary file.
+- `FICLONE` into an open descriptor: `EOPNOTSUPP`, so copies read and write. Cloning by name
+  with `clonefileat` is Phase 2.
+- `copy_file_range`: `ENOSYS`, so copies read and write.
+- `name_to_handle_at`: `EOPNOTSUPP`; file handles are optional identity.
+- `gio_unix::DesktopAppInfo` and `/proc` (which app holds a file): no holders are named until
+  Phase 2's process adapter.
+
+### Known gaps
+
+- **Birth times do not identify entries.** Setting a modification time earlier than an entry's
+  birth time moves the birth time back, on APFS and HFS+ alike. A copy restores the source's
+  older time, so a folder Strata made reported a different birth time a moment later and the
+  copy stopped with "changed while the operation was in progress". The emulated `statx`
+  therefore never reports `STATX_BTIME`, and identities rest on device, inode, and the ctime
+  checks, as on Linux filesystems without birth times.
+
+- **Unreadable entries cannot be pinned.** `O_PATH` pins a mode-000 file or folder; macOS has no
+  descriptor that does, so pinning one fails with `EACCES` and the operation reports a
+  permission error. Folders with only execute permission still work through `O_SEARCH`.
+- **Device nodes.** `O_EVTONLY` opens a device's driver, which `O_PATH` never does. The
+  emulation checks the entry's type first and refuses to pin a device; a swap between the
+  check and the open is the remaining window.
+- **Minimum macOS version.** `O_RESOLVE_BENEATH` reuses an old internal flag value, so an older
+  kernel could ignore it. Strata checks once that the kernel refuses `..` beneath a folder,
+  and refuses every beneath-lookup if it does not, rather than resolving outside the folder.
+- **`RESOLVE_NO_XDEV` checks only where the lookup ends.** A path that crosses onto another
+  volume and back is not caught. Strata's `NO_XDEV` lookups all pass `NO_SYMLINKS` too, so the
+  path cannot leave through a link, only through a mount point inside the tree.
+- **APFS volume groups share one device.** Every file on the sealed system volume reports the
+  Data volume's `st_dev`, so the mount table reads a local mount's device from its mount point,
+  not from `f_fsid`. Network mounts keep `f_fsid`, because a stat could block on an
+  unreachable server.
+- **Mount changes arrive within 2 s.** macOS has no descriptor that wakes on a mount change, so
+  the table is polled. A caller that asks for a fresh table still gets one at once.
+  DiskArbitration events can replace the poll in Phase 2.
+- **Filesystem names are Linux's.** The table reports `msdos` as `vfat`, `smbfs` as `cifs`, and
+  macFUSE as `fuseblk`, so the existing mount profiles apply. APFS and HFS+ keep their names
+  and get the default profile; they are not in the atomic-exchange list yet, so replacements
+  take the stepwise path.
+
 ## Phase 0 findings
 
 Measured on macOS 26 (Apple silicon) with Rust 1.99.1 and Homebrew GLib 2.90, at Rune
@@ -54,6 +143,7 @@ Measured on macOS 26 (Apple silicon) with Rust 1.99.1 and Homebrew GLib 2.90, at
   Text, Lucide icons, theme colors, and dark mode render; 60 frames at 60 fps with none over
   budget. Interactive input is still to be checked by hand.
 - [x] Clear the preview sandbox layer (Phase 1's first change) and catalogue `strata-fs`.
+- [x] Make `strata-fs` compile on macOS (Phase 1's second change).
 - [ ] Catalogue `strata-desktop` and `strata-app`, which wait on `strata-fs`.
 - [ ] Go or no-go. So far every finding points to go: the blockers are the expected Linux
   adapters, not Rune or GLib.
@@ -67,8 +157,8 @@ Measured on macOS 26 (Apple silicon) with Rust 1.99.1 and Homebrew GLib 2.90, at
 | `strata-luau`, `strata-plugin-ir`, `strata-qa` | Compile unchanged |
 | `strata-core`, `strata-platform`, `strata-test-support` | Compile after five fixes for Linux-only calls (`gettid`, `pipe2`, `memfd_create`, `O_TMPFILE`) |
 | `strata-preview` | Compiles. The sandbox fails closed off Linux (see [Preview sandbox off Linux](#preview-sandbox-off-linux)) |
-| `strata-fs` | 126 errors (154 with tests), about 90% in `adapters/local_operations` |
-| `strata-desktop`, `strata-app` | Not reached yet: they depend on `strata-fs` |
+| `strata-fs` | Compiles with its tests and passes clippy, through the `sys` layer |
+| `strata-desktop`, `strata-app` | Not checked yet |
 
 Of the ~816 non-test source files in the three unreached crates, about 96 use Linux-only
 interfaces. They cluster in GVfs locations, udev, mountinfo and `/run/media` volumes,
@@ -137,6 +227,26 @@ The stall watchdog's tests decode `/proc` samples and are scoped to Linux. In
 `strata-preview`, the tests that start real renderers, drive the worker pool, open document
 images, build a password's bubblewrap command, or decode through FFmpeg under `prlimit` are
 scoped to Linux too; 60 of its 61 remaining tests pass on macOS.
+
+### `strata-fs` tests on macOS
+
+Of the library's 521 unit tests, 433 pass, 85 fail, and 3 hang. Two macOS behaviours found
+through these failures are fixed: birth times are not reported (see
+[Known gaps](#known-gaps)), and the paths behind descriptors come from `F_GETPATH`, not
+`/proc/self/fd`, which also brought back the fault injection most tests rely on. The rest
+fall into groups, all for Phase 5:
+
+| Group | Cause |
+| --- | --- |
+| Non-UTF-8 names (`EILSEQ`) | APFS refuses names that are not UTF-8, so fixtures cannot create them |
+| `File.txt` beside `file.txt`, `Bar` beside `bar` | The default volume is case-insensitive |
+| Trash, undo through trash | The XDG trash layout, before Phase 2's trash adapter |
+| Mount profiles (`ext4`, `nfs3`, `cifs`, `vfat` fixtures) | Fixtures publish Linux mount ids, which macOS lacks |
+| `security.*` extended attributes | Linux xattr namespaces |
+| Previews, thumbnails, content types | The preview sandbox fails closed; GIO reports UTIs |
+| `app::browser` sort and staging tests (3) | Hang; not yet investigated |
+
+The integration tests under `tests/` were not reached in this run.
 
 ### Open decisions for the owner
 
