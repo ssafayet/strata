@@ -110,6 +110,8 @@ struct Inner {
     gnome_enable_animations: bool,
     portal: PortalAvailability,
     portal_scheme: Option<ColorScheme>,
+    /// What the window system reports where no portal does (macOS).
+    platform_dark: Option<bool>,
     #[cfg(not(test))]
     portal_subscription: Option<gio::SignalSubscription>,
     #[cfg(test)]
@@ -120,10 +122,15 @@ struct Inner {
 
 impl Inner {
     fn is_available(&self) -> bool {
-        self.portal != PortalAvailability::Unavailable || self.gnome_has_color_scheme
+        self.platform_dark.is_some()
+            || self.portal != PortalAvailability::Unavailable
+            || self.gnome_has_color_scheme
     }
 
     fn prefers_dark(&self) -> Option<bool> {
+        if self.platform_dark.is_some() {
+            return self.platform_dark;
+        }
         match self.portal_scheme {
             Some(ColorScheme::PreferDark) => Some(true),
             Some(ColorScheme::PreferLight) => Some(false),
@@ -229,6 +236,7 @@ impl SystemAppearance {
             gnome_enable_animations,
             portal: PortalAvailability::Probing,
             portal_scheme: None,
+            platform_dark: None,
             #[cfg(not(test))]
             portal_subscription: None,
             #[cfg(test)]
@@ -281,6 +289,7 @@ impl SystemAppearance {
             gnome_enable_animations: true,
             portal,
             portal_scheme,
+            platform_dark: None,
             startup_mode: StartupMode::AsyncOnly,
             listeners: Vec::new(),
             next_listener_id: 1,
@@ -297,6 +306,14 @@ impl SystemAppearance {
     #[cfg(test)]
     pub(crate) fn same_instance(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.inner, &other.inner)
+    }
+
+    /// The appearance the window system reports where no portal does (macOS, via Rune), ahead
+    /// of the portal and GNOME's. Returns whether it changed the preference.
+    pub(crate) fn adopt_platform_dark(&self, dark: bool) -> bool {
+        let before = self.prefers_dark();
+        apply_change(&self.inner, |state| state.platform_dark = Some(dark));
+        before != Some(dark)
     }
 
     #[cfg(test)]
@@ -525,6 +542,13 @@ pub(super) fn classify_legacy_read(
 
 #[cfg(not(test))]
 fn connect_portal(inner: &Rc<RefCell<Inner>>, startup: StartupMode) {
+    // Off freedesktop.org systems the window reports the appearance (`adopt_platform_dark`),
+    // so startup never waits for a portal that is not there.
+    let startup = if cfg!(target_os = "linux") {
+        startup
+    } else {
+        StartupMode::AsyncOnly
+    };
     match startup {
         StartupMode::WaitForInitial => connect_portal_sync(inner),
         StartupMode::AsyncOnly => spawn_portal_connect(Rc::downgrade(inner)),

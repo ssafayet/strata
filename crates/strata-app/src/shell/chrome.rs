@@ -18,7 +18,7 @@ use strata_kit::{icons::IconName, look::Look};
 use super::{
     activity_label, close_guard, follow_look_tx, live_keys, modifiers, preferences, presence,
     shown_view, siblings, sync_backdrop_from_cx, sync_reduced_motion_from_cx,
-    sync_text_scale_from_cx, transparency, window_id,
+    sync_system_dark_from_cx, sync_text_scale_from_cx, transparency, window_id,
 };
 use crate::{
     App, buttons,
@@ -752,6 +752,7 @@ pub(crate) fn view(app: &App, cx: &mut Cx<App>) -> El {
     sync_backdrop_from_cx(app, frame.cx);
     sync_text_scale_from_cx(app, frame.cx);
     sync_reduced_motion_from_cx(app, frame.cx);
+    sync_system_dark_from_cx(app, frame.cx);
     let placed =
         strata_components::key_preview::with_modal_key_preview(commands::key_preview, || {
             Placed::build(app, &chrome, frame)

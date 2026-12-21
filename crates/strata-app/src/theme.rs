@@ -345,6 +345,12 @@ impl ThemeEngine {
         self.omarchy.as_ref().map(|state| state.slug.as_str())
     }
 
+    /// The window system's light or dark appearance, where it reports one instead of a portal
+    /// (`SystemAppearance::adopt_platform_dark`). Returns whether the preference changed.
+    pub(crate) fn adopt_platform_dark(&self, dark: bool) -> bool {
+        self.system.adopt_platform_dark(dark)
+    }
+
     /// Overrides the detected light/dark polarity for headless/QA environment control.
     #[cfg(any(test, feature = "qa", feature = "rune-tooling"))]
     pub(crate) fn override_system_dark(&mut self, dark: Option<bool>) {
