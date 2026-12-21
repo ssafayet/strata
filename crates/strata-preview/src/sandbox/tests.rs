@@ -73,10 +73,11 @@ fn check_valid(op: &ParseOperation, cases: &[(&[u8], bool)]) {
     }
 }
 
-/// Off Linux nothing confines a helper, so every entry point refuses before reading the file.
+/// Off Linux nothing confines Strata's helpers, so they refuse before reading the file; macOS
+/// draws still images with Quick Look, outside Strata's process.
 #[cfg(not(target_os = "linux"))]
 #[test]
-fn without_a_sandbox_every_native_parser_refuses() {
+fn without_a_sandbox_native_parsers_refuse_and_quick_look_draws_stills() {
     let refused = super::no_sandbox_on_this_system();
     let dir = tempfile::tempdir().expect("dir");
     let input = dir.path().join("picture.png");
@@ -93,18 +94,40 @@ fn without_a_sandbox_every_native_parser_refuses() {
         .err()
     };
 
+    // Strata's own parsers need the Linux sandbox.
     for operation in [
-        ParseOperation::ThumbnailImage,
-        ParseOperation::PreviewImage,
-        PDF_PREVIEW,
-        ParseOperation::ThumbnailVideo,
         ParseOperation::MediaMetadata,
+        ParseOperation::InspectImage,
+        ParseOperation::DocumentImage,
     ] {
         assert_eq!(
             parsed(operation.clone()),
             Some(refused.clone()),
             "{operation:?}"
         );
+    }
+    // macOS draws still images with Quick Look instead.
+    if cfg!(target_os = "macos") {
+        image::RgbaImage::new(64, 48)
+            .save(&input)
+            .expect("a real image");
+        for operation in [
+            ParseOperation::ThumbnailImage,
+            ParseOperation::PreviewImage,
+            PDF_PREVIEW,
+        ] {
+            let drawn = super::parse(
+                &input,
+                operation.clone(),
+                0,
+                MediaPreviewBackend::Software,
+                &cancellation,
+            );
+            assert!(
+                drawn.is_ok_and(|output| output.data.starts_with(b"\x89PNG")),
+                "{operation:?}"
+            );
+        }
     }
     assert_eq!(
         super::browser::thumbnail(&input, ParseOperation::ThumbnailImage, &cancellation).err(),

@@ -24,6 +24,8 @@ pub mod media;
 pub mod metadata;
 mod model;
 pub mod plugin_process;
+#[cfg(target_os = "macos")]
+pub mod quick_look;
 pub mod raw_metadata;
 pub mod runtime;
 
@@ -455,6 +457,10 @@ fn parse_canonical(
     check_input(input, operation)?;
     if let Some(result) = browser::preview(input, operation, cancellation) {
         return result.map(browser_output);
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(result) = quick_look::render(input, operation, cancellation) {
+        return result;
     }
     let output = Arc::new(
         PrivateOutput::create().map_err(|error| crate::error_text::io_error_message(&error))?,
