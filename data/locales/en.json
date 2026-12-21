@@ -1366,7 +1366,7 @@
   "Problem": "Problem",
   "A sample image rendered in the sandbox.": "A sample image rendered in the sandbox.",
   "Bubblewrap (bwrap) isn't installed, so no thumbnails or previews can be shown.": "Bubblewrap (bwrap) isn't installed, so no thumbnails or previews can be shown.",
-  "This system has no preview sandbox, so no thumbnails or previews can be shown.": "This system has no preview sandbox, so no thumbnails or previews can be shown.",
+  "Strata can't preview this kind of file on this system yet.": "Strata can't preview this kind of file on this system yet.",
   "The sandbox couldn't start. Unprivileged user namespaces may be disabled or restricted, for example by AppArmor.": "The sandbox couldn't start. Unprivileged user namespaces may be disabled or restricted, for example by AppArmor.",
   "The sandbox worker exited before it was ready.": "The sandbox worker exited before it was ready.",
   "Thumbnails reuse sandboxed worker processes.": "Thumbnails reuse sandboxed worker processes.",

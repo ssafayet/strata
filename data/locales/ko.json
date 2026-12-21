@@ -1366,7 +1366,7 @@
   "Problem": "문제",
   "A sample image rendered in the sandbox.": "샌드박스에서 샘플 이미지를 렌더링했습니다.",
   "Bubblewrap (bwrap) isn't installed, so no thumbnails or previews can be shown.": "Bubblewrap(bwrap)이 설치되어 있지 않아 썸네일과 미리 보기를 표시할 수 없습니다.",
-  "This system has no preview sandbox, so no thumbnails or previews can be shown.": "이 시스템에는 미리 보기 샌드박스가 없어 썸네일과 미리 보기를 표시할 수 없습니다.",
+  "Strata can't preview this kind of file on this system yet.": "Strata는 이 시스템에서 아직 이 유형의 파일을 미리 볼 수 없습니다.",
   "The sandbox couldn't start. Unprivileged user namespaces may be disabled or restricted, for example by AppArmor.": "샌드박스를 시작할 수 없습니다. 권한 없는 사용자 네임스페이스가 비활성화되었거나 AppArmor 등으로 제한되었을 수 있습니다.",
   "The sandbox worker exited before it was ready.": "샌드박스 작업자 프로세스가 준비되기 전에 종료되었습니다.",
   "Thumbnails reuse sandboxed worker processes.": "썸네일이 샌드박스 작업자 프로세스를 재사용합니다.",

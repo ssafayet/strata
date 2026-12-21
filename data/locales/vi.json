@@ -1366,7 +1366,7 @@
   "Problem": "Sự cố",
   "A sample image rendered in the sandbox.": "Strata đã kết xuất ảnh mẫu trong sandbox.",
   "Bubblewrap (bwrap) isn't installed, so no thumbnails or previews can be shown.": "Bubblewrap (bwrap) chưa được cài đặt nên không thể hiển thị hình thu nhỏ hay bản xem trước.",
-  "This system has no preview sandbox, so no thumbnails or previews can be shown.": "Hệ thống này không có sandbox xem trước nên không thể hiển thị hình thu nhỏ hay bản xem trước.",
+  "Strata can't preview this kind of file on this system yet.": "Strata chưa thể xem trước loại tệp này trên hệ thống này.",
   "The sandbox couldn't start. Unprivileged user namespaces may be disabled or restricted, for example by AppArmor.": "Không thể khởi động sandbox. Không gian tên người dùng không đặc quyền có thể đã bị tắt hoặc bị hạn chế, chẳng hạn do AppArmor.",
   "The sandbox worker exited before it was ready.": "Tiến trình worker của sandbox đã thoát trước khi sẵn sàng.",
   "Thumbnails reuse sandboxed worker processes.": "Strata dùng lại các tiến trình trong sandbox để tạo ảnh thu nhỏ.",

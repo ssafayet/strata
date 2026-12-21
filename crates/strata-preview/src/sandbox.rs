@@ -155,6 +155,10 @@ fn hides_archive_failure(cancellation: &Cancellation, message: &str) -> bool {
 }
 
 fn is_archive_contract_message(message: &str) -> bool {
+    #[cfg(not(target_os = "linux"))]
+    if message == no_sandbox_on_this_system() {
+        return true;
+    }
     message == archive_listing::INVALID_ARCHIVE
         || message == archive_listing::ARCHIVE_TOO_LARGE_MESSAGE
         || message == "Preview cancelled"
@@ -564,12 +568,10 @@ pub(crate) fn bubblewrap() -> Result<PathBuf, String> {
     found
 }
 
-/// Why nothing is previewed on a system Strata has no helper confinement for.
+/// Why a file only Strata's own parsers read is not previewed where they have no confinement.
 #[cfg(not(target_os = "linux"))]
 pub(crate) fn no_sandbox_on_this_system() -> String {
-    with_diagnostics_pointer(crate::i18n::tr(
-        "This system has no preview sandbox, so no thumbnails or previews can be shown.",
-    ))
+    crate::i18n::tr("Strata can't preview this kind of file on this system yet.")
 }
 
 /// Fixed text for a missing or untrusted bubblewrap; the detail names system directories.
