@@ -21,6 +21,7 @@ pub struct Header<'a> {
     center: Option<El>,
     actions: Vec<El>,
     window: Vec<El>,
+    controls_inset: f32,
 }
 
 impl<'a> Header<'a> {
@@ -32,7 +33,20 @@ impl<'a> Header<'a> {
             center: None,
             actions: Vec::new(),
             window: Vec::new(),
+            controls_inset: 0.0,
         }
+    }
+
+    /// Room at the leading edge for the system's own window controls drawn over the header:
+    /// the macOS traffic lights (`Cx::chrome_insets().leading`).
+    pub fn controls_inset(mut self, leading: f32) -> Self {
+        self.controls_inset = leading.max(0.0);
+        self
+    }
+
+    /// The header's height, which a system titlebar drawn over it matches.
+    pub fn height(look: &Look) -> f32 {
+        look.frame.bar + 2.0 * look.frame.inset
     }
 
     /// An element before the location bar: Strata's sidebar toggle.
@@ -111,8 +125,8 @@ impl<'a> Header<'a> {
         row()
             .key(self.key)
             .w_full()
-            .h(look.frame.bar + 2.0 * look.frame.inset)
-            .pl(LEAD)
+            .h(Header::height(look))
+            .pl(LEAD + self.controls_inset)
             .pr(trailing_inset(look))
             .gap(look.space.xs)
             .items_center()

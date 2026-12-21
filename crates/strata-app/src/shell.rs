@@ -45,7 +45,8 @@ pub(crate) use activity::{begin_activity, begin_activity_later};
 #[cfg(test)]
 pub(crate) use chrome::ACTIVITY_KEY;
 pub(crate) use chrome::{
-    Face, close_window, files_boundary, header_last, restart_application_async, view,
+    Face, HAS_SYSTEM_TITLEBAR, close_window, files_boundary, header_last,
+    restart_application_async, view,
 };
 use chrome::{Labels, close_window_for_restart};
 #[cfg(test)]

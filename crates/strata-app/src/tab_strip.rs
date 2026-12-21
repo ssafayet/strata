@@ -13,7 +13,7 @@ use strata_components::{
 use strata_core::{i18n::tr, model::Location};
 use strata_desktop::{
     keys::{
-        Keys, Modifiers,
+        Keys,
         bindings::{TAB_NEW, TAB_NUMBERS},
     },
     settings::Preferences,

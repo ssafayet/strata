@@ -27,3 +27,9 @@ pub(crate) fn window_options() -> WindowOptions {
         .transparent(true)
         .text_drag_and_drop(false)
 }
+
+/// The browser window's: on macOS it keeps the system frame, with its traffic lights drawn over
+/// Strata's header (`App::titlebar`), so it moves, resizes, and tiles as other Mac windows do.
+pub(crate) fn browser_window_options() -> WindowOptions {
+    window_options().borderless(!crate::shell::HAS_SYSTEM_TITLEBAR)
+}

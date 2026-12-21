@@ -33,6 +33,9 @@ use crate::{
     startup::{APPLICATION_ID, UiThread},
 };
 
+#[cfg(target_os = "macos")]
+const INITIAL_TITLEBAR_HEIGHT: f32 = 40.0;
+
 #[cfg(test)]
 mod tests;
 
@@ -444,7 +447,10 @@ fn window(mut launch: WindowLaunch) -> rune::App<App> {
     .on_rest(on_rest)
     // Empty for normal browser launches so Rune ignores Strata's CLI; populated by `strata --rune`.
     .args(rune_args)
-    .window_options(super::window_options());
+    .window_options(super::browser_window_options());
+    // The header sets the height every frame (`shell::chrome`); this is its default look's.
+    #[cfg(target_os = "macos")]
+    let app = app.titlebar(rune::Titlebar::new(INITIAL_TITLEBAR_HEIGHT));
     let handle = app.handle();
     // A window whose app's handle has the token is created with it.
     if let Some(token) = activation_token.filter(|token| !token.is_empty()) {
