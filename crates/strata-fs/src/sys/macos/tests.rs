@@ -213,3 +213,19 @@ fn birth_times_are_not_reported_because_setting_an_older_mtime_rewrites_them() {
     assert_eq!(rewritten.stx_btime.tv_sec, 1_000_000);
     assert_ne!(rewritten.stx_btime.tv_sec, born.stx_btime.tv_sec);
 }
+
+/// The temporary folder is on the startup disk's APFS volume, which swaps two names in place.
+#[test]
+fn apfs_is_recognised_and_swaps_two_entries() {
+    let (root, dir) = fixture();
+    assert_eq!(
+        super::fs_kind_at(root.path()),
+        Some(super::APFS_SUPER_MAGIC)
+    );
+    std::fs::write(root.path().join("a"), b"first").expect("a");
+    std::fs::create_dir(root.path().join("b")).expect("b");
+    rustix::fs::renameat_with(&dir, "a", &dir, "b", rustix::fs::RenameFlags::EXCHANGE)
+        .expect("APFS swaps the two names");
+    assert!(root.path().join("a").is_dir());
+    assert_eq!(std::fs::read(root.path().join("b")).expect("b"), b"first");
+}

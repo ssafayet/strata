@@ -117,6 +117,9 @@ fn mount_classification_inodes_handles_smb_timeouts_and_name_profiles() {
 85 22 0:69 / /m/hfs rw - hfsplus /dev/sdb5 rw,nls=utf8
 86 22 0:70 / /m/fuse rw - fuse.example ex rw
 87 22 0:71 / /m/ntfs3 rw - ntfs3 /dev/sdb6 rw,iocharset=utf8
+88 22 1:4 / /m/apfs rw - apfs /dev/disk3s5 rw
+89 22 1:5 / /m/hfs rw - hfs /dev/disk4s2 rw
+90 22 0:72 / /m/smbfs rw - smbfs //s/h rw
 ",
     );
 
@@ -277,6 +280,13 @@ fn mount_classification_inodes_handles_smb_timeouts_and_name_profiles() {
     check(74, None, 255, smb_px, None, None);
     check(72, None, 255, posix(Some(255), true), None, None);
     check(85, None, 255, hfs, None, None);
+    check(89, None, 255, hfs, None, None);
+    let apfs = NameProfile {
+        encoding: NameEncoding::Utf8,
+        ..posix(Some(255), false)
+    };
+    check(88, None, 255, apfs, None, None);
+    check(90, None, 255, smb(Utf8, None), None, None);
     check(86, None, 10, posix(Some(64), true), None, None);
     check(86, None, 10_000, posix(Some(4095), true), None, None);
 }

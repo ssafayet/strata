@@ -45,6 +45,10 @@ const EXFAT_SUPER_MAGIC: FsWord = 0x2011_bab0;
 const NFS_SUPER_MAGIC: FsWord = 0x6969;
 const SMB2_MAGIC_NUMBER: FsWord = 0xfe53_4d42;
 const NTFS_SB_MAGIC: FsWord = 0x5346_544e;
+/// Linux's HFS+ magic.
+pub(crate) const HFSPLUS_SUPER_MAGIC: FsWord = 0x482b;
+/// The APFS container superblock's magic, `NXSB`, as Linux's APFS drivers report it.
+pub(crate) const APFS_SUPER_MAGIC: FsWord = 0x4253_584e;
 
 /// A device number as the identities store it: `st_dev`'s bits, as `makedev` builds them.
 pub(crate) fn device(raw: libc::dev_t) -> u64 {
@@ -395,6 +399,8 @@ fn fs_kind(stat: &libc::statfs) -> FsWord {
         b"nfs" => NFS_SUPER_MAGIC,
         b"smbfs" => SMB2_MAGIC_NUMBER,
         b"ntfs" => NTFS_SB_MAGIC,
+        b"apfs" => APFS_SUPER_MAGIC,
+        b"hfs" => HFSPLUS_SUPER_MAGIC,
         b"macfuse" | b"osxfuse" | b"fusefs" => FUSE_SUPER_MAGIC,
         _ => FsWord::from(stat.f_type),
     }
