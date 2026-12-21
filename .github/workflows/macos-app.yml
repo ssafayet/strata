@@ -1,0 +1,55 @@
+name: macOS app
+
+on:
+  push:
+    branches: [main, strata-next]
+    paths:
+      - 'packaging/macos/**'
+      - 'scripts/package-macos.sh'
+      - '.github/workflows/macos-app.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'packaging/macos/**'
+      - 'scripts/package-macos.sh'
+      - '.github/workflows/macos-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    # The app runs on the macOS its libraries were built for, so build on the oldest supported.
+    name: Build Strata.app and its DMG
+    runs-on: macos-15
+    timeout-minutes: 90
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTUP_TOOLCHAIN: "1.99.1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the GLib, Poppler, and xkbcommon libraries
+        run: brew install pkg-config glib gdk-pixbuf poppler libxkbcommon
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+
+      # Signed ad hoc: Developer ID signing and notarization need the maintainers' keys.
+      - name: Build the app and the DMG
+        run: ./scripts/package-macos.sh "$RUNNER_TEMP/macos"
+
+      - name: Upload the DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: strata-macos-dmg
+          path: ${{ runner.temp }}/macos/*.dmg
+          if-no-files-found: error
