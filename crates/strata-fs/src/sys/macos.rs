@@ -406,6 +406,13 @@ fn fs_kind(stat: &libc::statfs) -> FsWord {
     }
 }
 
+/// Whether the entry carries `UF_HIDDEN`, which Finder hides it for (`chflags hidden`), as
+/// `~/Library` does. The entry itself, not a link's target.
+pub(crate) fn hidden_by_flag(path: &std::path::Path) -> bool {
+    rustix::fs::statat(rustix::fs::CWD, path, AtFlags::SYMLINK_NOFOLLOW)
+        .is_ok_and(|stat| stat.st_flags & libc::UF_HIDDEN != 0)
+}
+
 /// Linux's inode flags that Strata reads, from `st_flags` and the volume's case sensitivity.
 pub(crate) fn inode_flags(fd: BorrowedFd<'_>) -> io::Result<u32> {
     const FS_IMMUTABLE_FL: u32 = 0x0000_0010;

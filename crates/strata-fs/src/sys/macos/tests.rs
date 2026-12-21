@@ -229,3 +229,19 @@ fn apfs_is_recognised_and_swaps_two_entries() {
     assert!(root.path().join("a").is_dir());
     assert_eq!(std::fs::read(root.path().join("b")).expect("b"), b"first");
 }
+
+/// `chflags hidden` hides an entry as a leading dot does; a link to it stays shown.
+#[test]
+fn the_hidden_flag_hides_the_entry_but_not_links_to_it() {
+    let (root, _dir) = fixture();
+    let file = root.path().join("inner/file");
+    assert!(!super::hidden_by_flag(&file));
+    let status = std::process::Command::new("chflags")
+        .arg("hidden")
+        .arg(&file)
+        .status()
+        .expect("chflags runs");
+    assert!(status.success());
+    assert!(super::hidden_by_flag(&file));
+    assert!(!super::hidden_by_flag(&root.path().join("inner/link")));
+}

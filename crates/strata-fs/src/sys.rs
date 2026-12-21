@@ -100,6 +100,11 @@ mod linux {
         rustix::fs::syncfs(fd)
     }
 
+    /// Linux hides only by name.
+    pub(crate) fn hidden_by_flag(_path: &std::path::Path) -> bool {
+        false
+    }
+
     /// `FICLONE`: `target` shares `source`'s blocks.
     pub(crate) fn clone_into(target: BorrowedFd<'_>, source: BorrowedFd<'_>) -> io::Result<()> {
         rustix::fs::ioctl_ficlone(target, source)
