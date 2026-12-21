@@ -290,3 +290,36 @@ fn mount_classification_inodes_handles_smb_timeouts_and_name_profiles() {
     check(86, None, 10, posix(Some(64), true), None, None);
     check(86, None, 10_000, posix(Some(4095), true), None, None);
 }
+
+/// macOS shows the volumes in /Volumes it does not mark `nobrowse`, shares among them.
+#[test]
+fn browsable_volumes_are_the_shown_mounts_in_volumes() {
+    let table = MountTable::parse(
+        "\
+1 0 1:1 / / ro - apfs /dev/disk3s1s1 ro,nobrowse
+2 0 1:4 / /Volumes/Backup rw - apfs /dev/disk4s1 rw
+3 0 1:5 / /Volumes/Recovery rw - apfs /dev/disk3s3 rw,nobrowse
+4 0 0:9 / /Volumes/share rw - smbfs //host/share rw
+5 0 1:6 / /Volumes/Backup/inner rw - apfs /dev/disk5s1 rw
+",
+    );
+    let shown: Vec<_> = table
+        .browsable_volumes()
+        .map(|(point, device, network)| (point.to_owned(), device.map(Path::to_owned), network))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (
+                std::path::PathBuf::from("/Volumes/Backup"),
+                Some(std::path::PathBuf::from("/dev/disk4s1")),
+                false
+            ),
+            (
+                std::path::PathBuf::from("/Volumes/share"),
+                Some(std::path::PathBuf::from("//host/share")),
+                true
+            ),
+        ]
+    );
+}

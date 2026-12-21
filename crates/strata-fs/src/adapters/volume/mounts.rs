@@ -515,6 +515,28 @@ impl MountTable {
             .map(|entry| entry.site.point.as_path())
     }
 
+    /// The volumes macOS shows: mounts in `/Volumes` it does not hide (`nobrowse`), each with
+    /// its device and whether it is a network share.
+    pub fn browsable_volumes(&self) -> impl Iterator<Item = (&Path, Option<&Path>, bool)> {
+        self.entries
+            .iter()
+            .filter(|entry| entry.site.point.parent() == Some(Path::new("/Volumes")))
+            .filter(|entry| {
+                !entry
+                    .mount_type
+                    .super_options
+                    .split(',')
+                    .any(|option| option == "nobrowse")
+            })
+            .map(|entry| {
+                (
+                    entry.site.point.as_path(),
+                    entry.source.as_deref(),
+                    entry.mount_type.is_network_share(),
+                )
+            })
+    }
+
     pub fn has_mount_inside(&self, directory: &Path) -> bool {
         self.entries
             .iter()

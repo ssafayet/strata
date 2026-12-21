@@ -25,6 +25,8 @@ const POLL_INTERVAL: Duration = Duration::from_secs(2);
 /// `MNT_RDONLY`, `MNT_LOCAL` and `MNT_NOWAIT` from `<sys/mount.h>`.
 const MNT_RDONLY: u32 = 0x0000_0001;
 const MNT_LOCAL: u32 = 0x0000_1000;
+/// `MNT_DONTBROWSE`: a mount Finder does not show, such as the system's own volumes.
+const MNT_DONTBROWSE: u32 = 0x0010_0000;
 const MNT_NOWAIT: libc::c_int = 2;
 
 pub(super) struct Mounted {
@@ -143,7 +145,12 @@ fn mountinfo_line(text: &mut Vec<u8>, id: usize, mount: &libc::statfs) {
     escape(text, &point);
     let _ = write!(text, " {options} - {fs_type} ");
     escape(text, &field(&mount.f_mntfromname));
-    let _ = writeln!(text, " {options}");
+    let hidden = if mount.f_flags & MNT_DONTBROWSE == 0 {
+        ""
+    } else {
+        ",nobrowse"
+    };
+    let _ = writeln!(text, " {options}{hidden}");
 }
 
 /// The `dev_t` that the volume's files report. An APFS volume group reports its Data volume's

@@ -270,6 +270,11 @@ pub fn latest() -> MountTable {
     watcher().map_or_else(|| MountTable::parse(b""), Watcher::latest)
 }
 
+/// A count that grows whenever the mount table changes.
+pub fn generation() -> u64 {
+    snapshot().0
+}
+
 pub(crate) fn snapshot() -> (u64, MountTable) {
     let (generation, table) =
         watcher().map_or_else(|| (0, MountTable::parse(b"")), Watcher::snapshot);
