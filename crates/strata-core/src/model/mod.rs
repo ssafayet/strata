@@ -303,6 +303,14 @@ pub fn lexically_normalized(path: &Path) -> PathBuf {
     normalized
 }
 
+/// `~/.Trash`, or a volume's `.Trashes`, or anything in them.
+fn in_macos_trash(path: &std::path::Path) -> bool {
+    path.starts_with(gio::glib::home_dir().join(".Trash"))
+        || path
+            .components()
+            .any(|part| part.as_os_str() == std::ffi::OsStr::new(".Trashes"))
+}
+
 impl Location {
     pub fn local(path: impl Into<PathBuf>) -> Self {
         let path: PathBuf = path.into();
@@ -330,6 +338,28 @@ impl Location {
             LocationKind::Native(_) => None,
             LocationKind::Uri(uri) => Some(uri),
         }
+    }
+
+    /// The Trash as Strata browses it: GVfs's `trash:///`, or `~/.Trash` on macOS, where GIO
+    /// moves trashed items but has no Trash backend to list them.
+    pub fn trash() -> Self {
+        #[cfg(target_os = "macos")]
+        return Self::local(gio::glib::home_dir().join(".Trash"));
+        #[cfg(not(target_os = "macos"))]
+        Self::uri("trash:///")
+    }
+
+    /// The Trash itself, not an item in it.
+    pub fn is_trash_root(&self) -> bool {
+        *self == Self::trash() || self.uri_value() == Some("trash:///")
+    }
+
+    /// The Trash or anything in it, including a volume's own Trash on macOS
+    /// (`/Volumes/Disk/.Trashes/<uid>`).
+    pub fn is_in_trash(&self) -> bool {
+        self.uri_value()
+            .is_some_and(|uri| uri.starts_with("trash:"))
+            || (cfg!(target_os = "macos") && self.native_path().is_some_and(in_macos_trash))
     }
 
     /// A folder reached through GVfs's polkit-authorized `admin://` backend.
@@ -580,6 +610,9 @@ impl Location {
         }
         if self.is_administrator_root() {
             return crate::i18n::tr("Administrator");
+        }
+        if self.is_trash_root() {
+            return crate::i18n::tr("Trash");
         }
         match &self.kind {
             LocationKind::Native(path) => path

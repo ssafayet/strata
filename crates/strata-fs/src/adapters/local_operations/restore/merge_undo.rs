@@ -119,7 +119,7 @@ pub(in crate::adapters::local_operations) async fn run_merge_undo(
     staged_original: StagedOriginalLookup,
 ) {
     let pending: Vec<Location> = overwritten.iter().chain(&created).cloned().collect();
-    let mut affected_locations = HashSet::from([Location::uri("trash:///")]);
+    let mut affected_locations = HashSet::from([Location::trash()]);
     for location in &pending {
         if let Some(parent) = location.parent() {
             affected_locations.insert(parent);

@@ -6,13 +6,11 @@ use strata_fs::adapters::{gio_file_for_location, location_for_file};
 use strata_platform::clipboard::Files;
 
 pub(crate) fn is_trash_root(location: &Location) -> bool {
-    location.uri_value() == Some("trash:///")
+    location.is_trash_root()
 }
 
 pub(crate) fn is_trash(location: &Location) -> bool {
-    location
-        .uri_value()
-        .is_some_and(|uri| uri.starts_with("trash:"))
+    location.is_in_trash()
 }
 
 pub(crate) fn is_trash_item(location: &Location) -> bool {

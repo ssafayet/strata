@@ -58,7 +58,7 @@ fn undo_folders(request: &UndoMoveRequest) -> HashSet<Location> {
         .iter()
         .any(|item| item.record.replaced.is_some())
     {
-        affected_locations.insert(Location::uri("trash:///"));
+        affected_locations.insert(Location::trash());
     }
     for location in moved.chain(&request.cleanup_locations) {
         affected_locations.insert(location.clone());

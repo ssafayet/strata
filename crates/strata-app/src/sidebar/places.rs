@@ -505,9 +505,10 @@ fn place(
             (place, location, Navigation::Validate)
         }),
         "trash" => (!environment.local_only && settings.sidebar_show_trash).then(|| {
-            let place = Place::trash(tr("Trash"), false).description("trash:///");
+            let trash = Location::trash();
+            let place = Place::trash(tr("Trash"), false).description(trash.display_path());
             let place = with_place_keycap(place, GO_TRASH);
-            (place, Location::uri("trash:///"), Navigation::Direct)
+            (place, trash, Navigation::Direct)
         }),
         "network" => (HAS_NETWORK_BROWSING
             && !environment.local_only

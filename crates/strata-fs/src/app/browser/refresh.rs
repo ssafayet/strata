@@ -302,11 +302,9 @@ pub(super) fn location_or_ancestor_is_affected(
 }
 
 pub(super) fn deletion_parent_location(location: &Location) -> Option<Location> {
-    if location
-        .uri_value()
-        .is_some_and(|uri| uri.starts_with("trash:"))
-    {
-        Some(Location::uri("trash:///"))
+    // GVfs lists every trashed item, from any volume, in the one root.
+    if location.is_in_trash() && cfg!(not(target_os = "macos")) {
+        Some(Location::trash())
     } else {
         location.parent()
     }

@@ -335,3 +335,29 @@ fn location_is_within_handles_uri_trailing_slashes_and_share_boundaries() {
         );
     }
 }
+
+/// The Trash is GVfs's `trash:///` on Linux and `~/.Trash` on macOS; items under it, and a
+/// macOS volume's own Trash, count as in the Trash, and neighbours do not.
+#[test]
+fn the_trash_and_what_is_in_it_on_each_system() {
+    let trash = Location::trash();
+    assert!(trash.is_trash_root() && trash.is_in_trash());
+    assert_eq!(trash.display_name(), "Trash");
+    let home = gio::glib::home_dir();
+    let (inside, outside, volume): (Location, Location, Location) = if cfg!(target_os = "macos") {
+        (
+            Location::local(home.join(".Trash/report.txt")),
+            Location::local(home.join(".Trashy/report.txt")),
+            Location::local("/Volumes/Disk/.Trashes/501/report.txt"),
+        )
+    } else {
+        (
+            Location::uri("trash:///report.txt"),
+            Location::local(home.join(".Trash/report.txt")),
+            Location::uri("trash:///folder/report.txt"),
+        )
+    };
+    assert!(inside.is_in_trash() && !inside.is_trash_root());
+    assert!(volume.is_in_trash());
+    assert!(!outside.is_in_trash());
+}

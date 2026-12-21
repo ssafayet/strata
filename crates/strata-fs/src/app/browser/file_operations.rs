@@ -465,7 +465,7 @@ impl Browser {
         };
         let mut refresh_locations: HashSet<_> =
             locations.iter().filter_map(Location::parent).collect();
-        refresh_locations.insert(Location::uri("trash:///"));
+        refresh_locations.insert(Location::trash());
         self.restoration_operation.set(true);
         self.emit(BrowserEvent::RestorationStarted { total });
         let load = provider.restore(

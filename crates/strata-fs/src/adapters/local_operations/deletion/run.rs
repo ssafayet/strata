@@ -209,7 +209,7 @@ fn affected_locations(targets: &[DeletionTarget], permanent: bool) -> HashSet<Lo
         }
     }
     if !permanent {
-        affected_locations.insert(Location::uri("trash:///"));
+        affected_locations.insert(Location::trash());
     }
     affected_locations
 }

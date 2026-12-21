@@ -68,7 +68,7 @@ fn builtin_or_pin_target(press: &KeyPress, pins: &[Location]) -> Option<GoTarget
             missing: tr("No .config folder"),
         })
     } else if press.is(GO_TRASH) {
-        place(Location::uri("trash:///"), false)
+        place(Location::trash(), false)
     } else if press.is(GO_NETWORK) {
         place(Location::uri("network:///"), true)
     } else if press.is(GO_RECENT) {

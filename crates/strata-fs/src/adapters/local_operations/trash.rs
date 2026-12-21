@@ -35,7 +35,7 @@ use crate::{
         trash_support::{TrashError, TrashFailure},
         volume::{SillyNames, mount_watch},
     },
-    model::hidden_names::ForeignLeftover,
+    model::{Location, hidden_names::ForeignLeftover},
     services::{IdentityTraits, ItemIdentity},
 };
 
@@ -164,6 +164,9 @@ fn verify_trash(
 }
 
 fn in_trash(location: &Path) -> bool {
+    if cfg!(target_os = "macos") {
+        return Location::local(location).is_in_trash();
+    }
     trash_root_from_files_path(location).is_some_and(|root| {
         let name = root.file_name().map(OsStr::as_bytes).unwrap_or_default();
         name == b"Trash"

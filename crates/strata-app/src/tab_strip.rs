@@ -244,9 +244,10 @@ fn icon(location: Option<&Location>, home: &Location) -> IconName {
         Some(location) if location == home => IconName::Home,
         Some(location) if location.native_path() == Some(Path::new("/")) => IconName::Drive,
         Some(location)
-            if location
-                .uri_value()
-                .is_some_and(|uri| uri.starts_with("trash://")) =>
+            if location.is_trash_root()
+                || location
+                    .uri_value()
+                    .is_some_and(|uri| uri.starts_with("trash://")) =>
         {
             IconName::Trash
         }
