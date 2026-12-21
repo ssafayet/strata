@@ -19,7 +19,12 @@ run() {
   }
 }
 
-run strata-fs sys::macos adapters::volume::mount_watch::macos
+run strata-core storage::tests::a_set_xdg_folder storage::tests::macos_keeps \
+  model::tests::the_trash_and_what_is_in_it
+run strata-fs sys::macos adapters::volume::mount_watch::macos adapters::volume::mounts::tests \
+  app::browser::tests::archive_activation::packages_open_on_macos
+run strata-preview content_type::tests
 run strata-platform clipboard::hub::tests::the_macos_substrate
 run strata-desktop keys::table::tests keys::xkb::tests
-run strata-app plugins::unix_http commands::press theme::tests::curated_pairs
+run strata-app plugins::unix_http commands::press theme::tests::curated_pairs menu_bar::tests \
+  thumbnails::quick_look thumbnails::tests::held_thumbnail
