@@ -148,9 +148,15 @@ fn first_install_decides_and_catalog_works_without_library() {
                 Some('.')
             );
 
+            // macOS shows the primary modifier as ⌘, in Apple's symbol order and key symbols.
+            let (copy, page_up) = if cfg!(target_os = "macos") {
+                ("⌘C", "⇧⌘⇞")
+            } else {
+                ("Ctrl+C", "Strg+Umschalt+Bild auf")
+            };
             assert_eq!(
                 label_in_map("en", &Keys::One(COPY.shown()), Map::Default),
-                "Ctrl+C"
+                copy
             );
             assert_eq!(
                 label_in_map(
@@ -158,7 +164,7 @@ fn first_install_decides_and_catalog_works_without_library() {
                     &Keys::One(Binding::ctrl_shift(Key::Page_Up).shown()),
                     Map::Default
                 ),
-                "Strg+Umschalt+Bild auf"
+                page_up
             );
 
             for m in [

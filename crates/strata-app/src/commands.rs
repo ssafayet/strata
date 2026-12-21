@@ -33,7 +33,7 @@ pub(crate) use menu_key::view_keys;
 pub(crate) use owners::{Holds, Situation};
 use owners::{Reach, reach};
 #[cfg(feature = "qa")]
-pub(crate) use press::{Origin, XKey};
+pub(crate) use press::{Origin, XKey, held};
 
 macro_rules! stages {
     ($($(#[$note:meta])* $stage:ident,)*) => {

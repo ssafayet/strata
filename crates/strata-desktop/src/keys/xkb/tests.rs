@@ -151,14 +151,7 @@ fn xkb_names_vendor_keys_unicode_case_library_and_sorted_tables() {
     }
 
     let lib = super::library_in_use().expect("links libxkbcommon");
-    assert!(
-        lib.is_absolute()
-            && lib.exists()
-            && lib
-                .file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| n.starts_with("libxkbcommon.so"))
-    );
+    assert!(lib.is_absolute() && lib.exists() && super::is_library(&lib));
 
     fn sorted<K: Ord, V>(t: &[(K, V)]) -> bool {
         t.windows(2).all(|p| p[0].0 < p[1].0)

@@ -271,8 +271,11 @@ pub fn modifiers_label(modifiers: Modifiers) -> String {
 }
 
 pub fn modifiers_label_in(locale: &str, modifiers: Modifiers) -> String {
-    modifier_names(locale, modifiers).join("+")
+    modifier_names(locale, modifiers).join(MODIFIER_SEPARATOR)
 }
+
+/// macOS writes shortcuts as symbols run together, ⇧⌘N; other systems join names, Ctrl+Shift+N.
+const MODIFIER_SEPARATOR: &str = if cfg!(target_os = "macos") { "" } else { "+" };
 
 pub fn digit_label(digits: Digits, digit: u8) -> String {
     debug_assert!(digits.contains(digit), "{digit} is outside {digits:?}");
@@ -397,9 +400,26 @@ fn binding_label(locale: &str, binding: Binding) -> String {
 fn with_modifiers(locale: &str, modifiers: Modifiers, keys: &str) -> String {
     let mut parts = modifier_names(locale, modifiers);
     parts.push(keys.to_owned());
-    parts.join("+")
+    parts.join(MODIFIER_SEPARATOR)
 }
 
+/// The primary modifier the bindings call Ctrl is ⌘ on macOS (`KeyPress` maps it), shown in
+/// Apple's order: ⌃⌥⇧⌘.
+#[cfg(target_os = "macos")]
+fn modifier_names(_locale: &str, modifiers: Modifiers) -> Vec<String> {
+    [
+        (Modifiers::SUPER_MASK, "⌃"),
+        (Modifiers::ALT_MASK, "⌥"),
+        (Modifiers::SHIFT_MASK, "⇧"),
+        (Modifiers::CONTROL_MASK, "⌘"),
+    ]
+    .into_iter()
+    .filter(|(modifier, _)| modifiers.contains(*modifier))
+    .map(|(_, symbol)| symbol.to_owned())
+    .collect()
+}
+
+#[cfg(not(target_os = "macos"))]
 fn modifier_names(locale: &str, modifiers: Modifiers) -> Vec<String> {
     [
         (Modifiers::CONTROL_MASK, "keys.name.ctrl"),
@@ -427,6 +447,9 @@ fn uppercase(letter: char) -> String {
 }
 
 fn key_name(locale: &str, key: Key) -> String {
+    if let Some(symbol) = mac_key_symbol(key) {
+        return symbol.to_owned();
+    }
     let name = match key {
         Key::Up => return "↑".to_owned(),
         Key::Down => return "↓".to_owned(),
@@ -457,6 +480,25 @@ fn key_name(locale: &str, key: Key) -> String {
         }
     };
     rust_i18n::t!(name, locale = locale).into_owned()
+}
+
+/// The symbols macOS menus show for keys that have one.
+fn mac_key_symbol(key: Key) -> Option<&'static str> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    Some(match key {
+        Key::Return => "↩",
+        Key::Escape => "⎋",
+        Key::Delete => "⌦",
+        Key::BackSpace => "⌫",
+        Key::Tab => "⇥",
+        Key::Page_Up => "⇞",
+        Key::Page_Down => "⇟",
+        Key::Home => "↖",
+        Key::End => "↘",
+        _ => return None,
+    })
 }
 
 /// The accent a dead key adds, as its keycap shows it.

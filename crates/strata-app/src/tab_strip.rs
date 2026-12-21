@@ -197,13 +197,7 @@ fn build(app: &App, close: Option<El>, frame: &mut Frame<'_, App>) -> Option<El>
 }
 
 fn badges_shown(app: &App) -> bool {
-    let mods = shell::held_modifiers(app);
-    let mut held = Modifiers::empty();
-    held.set(Modifiers::SHIFT_MASK, mods.shift);
-    held.set(Modifiers::CONTROL_MASK, mods.ctrl || mods.cmd);
-    held.set(Modifiers::ALT_MASK, mods.alt);
-    held.set(Modifiers::SUPER_MASK, mods.logo);
-    held == TAB_NUMBERS.modifiers()
+    crate::commands::held(shell::held_modifiers(app)) == TAB_NUMBERS.modifiers()
 }
 
 #[cfg(test)]

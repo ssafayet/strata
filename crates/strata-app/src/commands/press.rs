@@ -152,12 +152,17 @@ fn keypad(physical: PhysicalKeyCode, typed: char) -> Option<(Key, Option<u8>)> {
     digit.or_else(|| operator.map(|(_, key)| (*key, None)))
 }
 
-fn held(mods: Mods) -> Modifiers {
+/// The bindings' modifiers for Rune's. Bindings name Ctrl for the primary shortcut modifier,
+/// which is ⌘ on macOS; ⌘ reports `logo` beside `cmd` there, and is not also Super.
+pub(crate) fn held(mods: Mods) -> Modifiers {
     let mut held = Modifiers::empty();
     held.set(Modifiers::SHIFT_MASK, mods.shift);
     held.set(Modifiers::CONTROL_MASK, mods.ctrl || mods.cmd);
     held.set(Modifiers::ALT_MASK, mods.alt);
-    held.set(Modifiers::SUPER_MASK, mods.logo);
+    held.set(
+        Modifiers::SUPER_MASK,
+        mods.logo && !(cfg!(target_os = "macos") && mods.cmd),
+    );
     held
 }
 
