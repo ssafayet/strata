@@ -560,3 +560,22 @@ fn paths_and_bundled_discovery_order() {
         ]
     );
 }
+
+/// A macOS app carries its plugins in `Contents/Resources`, beside `Contents/MacOS/strata`;
+/// Linux never reads that layout.
+#[test]
+fn an_app_bundle_reads_the_plugins_in_its_resources_on_macos_only() {
+    let temp = tempfile::tempdir().expect("temp");
+    let contents = temp.path().join("Strata.app/Contents");
+    let resources = contents.join("Resources/plugins");
+    fs::create_dir_all(contents.join("MacOS")).expect("MacOS");
+    fs::create_dir_all(&resources).expect("plugins");
+    let found = bundled_plugins_dirs_from(BundledSearch {
+        env_override: None,
+        exe_path: Some(contents.join("MacOS/strata")),
+        xdg_data_dirs: None,
+        source_checkout: false,
+    });
+    let canonical = resources.canonicalize().expect("canonical plugins");
+    assert_eq!(found.contains(&canonical), cfg!(target_os = "macos"));
+}
