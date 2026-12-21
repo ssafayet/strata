@@ -25,6 +25,8 @@ use strata_preview::{
 mod camera;
 mod kind;
 mod persist;
+#[cfg(target_os = "macos")]
+mod quick_look;
 mod viewer;
 
 use kind::Kind;
