@@ -77,5 +77,19 @@ pub fn set_default_app(app: &gio::AppInfo, content_type: &str) -> Result<(), gli
     app.set_as_default_for_type(&to_gio(content_type))
 }
 
+/// Whether a folder of this name is a macOS package (an `.app`, a Photos library, an `.rtfd`),
+/// which opens as one item rather than as a folder, as in Finder.
+#[cfg(target_os = "macos")]
+pub fn is_package(name: &std::ffi::OsStr) -> bool {
+    let (guessed, _) = gio::content_type_guess(Some(std::path::Path::new(name)), None::<&[u8]>);
+    gio::content_type_is_a(&guessed, "com.apple.package")
+}
+
+/// Linux has no packages: every folder is a folder.
+#[cfg(not(target_os = "macos"))]
+pub fn is_package(_name: &std::ffi::OsStr) -> bool {
+    false
+}
+
 #[cfg(test)]
 mod tests;

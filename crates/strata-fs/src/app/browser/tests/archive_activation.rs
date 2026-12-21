@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-use super::*;
+use super::{location_input::listing_file, *};
 
 #[test]
 fn archive_activation_routes_extract_vs_open_by_mode_and_entry_kind() {
@@ -44,4 +44,43 @@ fn archive_activation_routes_extract_vs_open_by_mode_and_entry_kind() {
     events.borrow_mut().clear();
     browser.activate(0, 0);
     assert!(has_ev!(events, BrowserEvent::OpenRequested { location } if *location == zip));
+}
+
+/// A macOS package opens on every activation route, as in Finder; a folder, and a package on
+/// Linux, is entered.
+#[test]
+fn packages_open_on_macos_and_folders_are_entered() {
+    let dir = loc("/apps");
+    let folder = |name: &str| {
+        let mut entry = listing_file(dir.child(OsStr::new(name)).expect("ok"), name, false);
+        entry.kind = EntryKind::Directory;
+        entry
+    };
+    let source = MapSource::default();
+    source.listings.borrow_mut().insert(
+        dir.clone(),
+        vec![folder("Calculator.app"), folder("Projects")],
+    );
+    let browser = Browser::new(Rc::new(source));
+    let events = observe_events(&browser);
+    let routes: [fn(&Rc<Browser>, usize); 3] = [
+        |b, at| b.activate(0, at),
+        |b, at| b.activate_in_place(0, at),
+        |b, at| {
+            b.select(0, at);
+            b.activate_focused();
+        },
+    ];
+    for route in routes {
+        for (at, opens) in [(0, cfg!(target_os = "macos")), (1, false)] {
+            browser.navigate(dir.clone());
+            events.borrow_mut().clear();
+            route(&browser, at);
+            let opened = has_ev!(events, BrowserEvent::OpenRequested { .. });
+            assert_eq!(opened, opens, "entry {at}");
+            let target = dir.child(OsStr::new(["Calculator.app", "Projects"][at]));
+            let entered = (0..3).any(|depth| browser.location_at(depth) == target);
+            assert_eq!(entered, !opens, "entry {at}");
+        }
+    }
 }

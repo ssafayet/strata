@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 
-use super::{apps, description, from_gio, is_a};
+use std::ffi::OsStr;
+
+use super::{apps, description, from_gio, is_a, is_package};
 
 /// What GIO guesses from a name reads as a MIME type, and every lookup takes one back.
 #[test]
@@ -18,4 +20,25 @@ fn guessed_types_read_as_mime_and_lookups_take_mime() {
     let installed =
         gio::AppInfo::all_for_type(&gio::content_type_guess(Some("a.png"), None::<&[u8]>).0);
     assert_eq!(apps("image/png").len(), installed.len());
+}
+
+/// Bundles open as one item on macOS; frameworks and every Linux folder stay folders.
+#[test]
+fn packages_are_the_bundles_finder_opens_whole() {
+    let packages = [
+        "Calculator.app",
+        "Photos.photoslibrary",
+        "Notes.rtfd",
+        "Plugin.bundle",
+    ];
+    for name in packages {
+        assert_eq!(
+            is_package(OsStr::new(name)),
+            cfg!(target_os = "macos"),
+            "{name}"
+        );
+    }
+    for name in ["Foo.framework", "Projects", "notes.txt"] {
+        assert!(!is_package(OsStr::new(name)), "{name}");
+    }
 }

@@ -152,6 +152,30 @@ fn alias_launch(native: Option<PathBuf>, file: &gio::File) -> AliasLaunch {
     }
 }
 
+use strata_preview::content_type::is_package;
+
+/// Opens a macOS package as Finder does: Launch Services runs an `.app` and gives a document
+/// package to the application that owns it.
+fn open_package(package: &std::path::Path) -> Result<(), glib::Error> {
+    if !cfg!(target_os = "macos") {
+        return Err(package_error("packages open only on macOS"));
+    }
+    let status = std::process::Command::new("/usr/bin/open")
+        .arg(package)
+        .stdin(std::process::Stdio::null())
+        .status()
+        .map_err(|error| package_error(&error.to_string()))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(package_error(&status.to_string()))
+    }
+}
+
+fn package_error(detail: &str) -> glib::Error {
+    glib::Error::new(gio::IOErrorEnum::Failed, detail)
+}
+
 fn can_confirm_executable(file: &gio::File, location: &Location, executable: bool) -> bool {
     executable && file.is_native() && location.native_path().is_some()
 }
@@ -166,6 +190,16 @@ async fn open_resolved_file(request: OpenRequest, later: Later<App>) {
     if let Some(link) = read_web_link(&file).await {
         let result =
             gio::AppInfo::launch_default_for_uri_future(link.address(), Some(&context)).await;
+        report_later(&later, location, result);
+        return;
+    }
+    if let Some(package) = file
+        .path()
+        .filter(|path| path.is_dir() && path.file_name().is_some_and(is_package))
+    {
+        let result = gio::spawn_blocking(move || open_package(&package))
+            .await
+            .unwrap_or_else(|_| Err(package_error("the opener stopped")));
         report_later(&later, location, result);
         return;
     }

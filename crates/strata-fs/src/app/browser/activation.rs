@@ -70,7 +70,7 @@ impl Browser {
     pub fn activate(self: &Rc<Self>, depth: usize, position: usize) {
         let entry = self.entry_at(depth, position);
         let open_child = entry.as_ref().is_some_and(|entry| {
-            entry.is_directory()
+            opens_as_folder(entry)
                 && !entry.is_locked_folder()
                 && self.is_open_child(depth, &entry.location)
         });
@@ -136,7 +136,7 @@ impl Browser {
         if self.open_locked_folder(&entry, select_first) {
             return;
         }
-        if entry.is_directory() {
+        if opens_as_folder(&entry) {
             self.navigate_location(entry.location, select_first);
         } else if self.should_extract_on_activate(&entry) {
             self.emit(BrowserEvent::ExtractRequested { entry });
@@ -204,7 +204,7 @@ impl Browser {
         if self.open_locked_folder(&entry, select_first) {
             return;
         }
-        if entry.is_directory() {
+        if opens_as_folder(&entry) {
             if self.is_open_child(depth, &entry.location) {
                 self.focus_child();
             } else {
@@ -303,4 +303,10 @@ impl Browser {
             self.start_load(depth, location, request_id);
         }
     }
+}
+
+/// Activating a folder enters it, except a macOS package (an `.app`), which opens as Finder
+/// opens it.
+fn opens_as_folder(entry: &FileEntry) -> bool {
+    entry.is_directory() && !strata_preview::content_type::is_package(&entry.native_name)
 }
