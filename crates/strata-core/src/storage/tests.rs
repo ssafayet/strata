@@ -171,3 +171,48 @@ fn config_write_follows_chained_links_preserves_mode_and_rejects_unsafe_links() 
     }
     Ok(())
 }
+
+/// Each `XDG_*_HOME` the isolated child sets is where Strata keeps that kind of file.
+#[test]
+fn a_set_xdg_folder_holds_stratas_files_on_every_system() {
+    strata_test_support::isolated_test(
+        "storage::tests::a_set_xdg_folder_holds_stratas_files_on_every_system",
+        [] as [(&str, &str); 0],
+        || true,
+        || {
+            for (variable, directory) in [
+                ("XDG_CONFIG_HOME", super::config_directory()),
+                ("XDG_STATE_HOME", super::state_directory()),
+                ("XDG_DATA_HOME", super::data_directory()),
+                ("XDG_CACHE_HOME", super::cache_directory()),
+            ] {
+                let chosen = PathBuf::from(std::env::var_os(variable).expect(variable));
+                assert_eq!(directory, chosen.join("strata"), "{variable}");
+            }
+        },
+    );
+}
+
+/// Without `XDG_*_HOME`, macOS keeps them under `~/Library` as its applications do.
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_keeps_stratas_files_in_the_library_folder() {
+    strata_test_support::isolated_test(
+        "storage::tests::macos_keeps_stratas_files_in_the_library_folder",
+        [
+            ("XDG_CONFIG_HOME", ""),
+            ("XDG_STATE_HOME", ""),
+            ("XDG_DATA_HOME", ""),
+            ("XDG_CACHE_HOME", ""),
+        ],
+        || true,
+        || {
+            let home = PathBuf::from(std::env::var_os("HOME").expect("HOME"));
+            let support = home.join("Library/Application Support/Strata");
+            assert_eq!(super::config_directory(), support);
+            assert_eq!(super::state_directory(), support.join("State"));
+            assert_eq!(super::data_directory(), support.join("Data"));
+            assert_eq!(super::cache_directory(), home.join("Library/Caches/Strata"));
+        },
+    );
+}

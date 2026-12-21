@@ -11,7 +11,7 @@ use strata_core::storage::{atomic_write, writer};
 
 pub(super) const MAX_PER_TYPE: usize = 5;
 const STATE_VERSION: u32 = 1;
-const STATE_FILE: &str = "strata/recent-apps.toml";
+const STATE_FILE: &str = "recent-apps.toml";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct State {
@@ -29,7 +29,7 @@ pub(super) struct Entry {
 struct TomlSlice<'a>(&'a str);
 
 fn history_path() -> PathBuf {
-    glib::user_data_dir().join(STATE_FILE)
+    strata_core::storage::data_directory().join(STATE_FILE)
 }
 
 pub(super) fn record(content_types: &[String], app_id: &str, known_ids: HashSet<String>) {

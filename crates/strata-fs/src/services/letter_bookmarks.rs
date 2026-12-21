@@ -16,7 +16,7 @@ struct Bookmarks {
 }
 
 fn state_path() -> PathBuf {
-    glib::user_data_dir().join("strata/letter-bookmarks.json")
+    strata_core::storage::data_directory().join("letter-bookmarks.json")
 }
 
 fn contents(path: &Path) -> io::Result<Option<Vec<u8>>> {
