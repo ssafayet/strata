@@ -152,6 +152,11 @@ fn is_shell_script(path: &Path) -> bool {
 
 fn program_command(path: &Path, terminal: Option<&crate::terminal::Emulator>) -> Command {
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    if let Some(terminal) = terminal.filter(|terminal| terminal.runs_scripts_only()) {
+        let mut command = terminal.script_command(path);
+        command.current_dir(parent);
+        return command;
+    }
     if let Some(terminal) = terminal {
         // Pass the path as data, preserving the script's shebang and avoiding shell injection.
         let prompt = exit_prompt_format();

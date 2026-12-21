@@ -732,3 +732,43 @@ fn saved_and_live_terminal_preference_and_missing_choice() {
         },
     );
 }
+
+/// With no terminal on `PATH`, macOS opens folders and runs scripts in its own Terminal,
+/// which takes no command line; Linux reports that no terminal was found.
+#[test]
+fn macos_falls_back_to_its_terminal_for_folders_and_scripts() {
+    let empty = tempfile::tempdir().expect("empty PATH");
+    super::launcher::SYSTEM_TERMINAL_IN_TESTS.set(true);
+    let resolved = Emulator::resolve_with(Some(empty.path().as_os_str()), None, None);
+    super::launcher::SYSTEM_TERMINAL_IN_TESTS.set(false);
+    if !cfg!(target_os = "macos") {
+        assert_eq!(resolved, None);
+        return;
+    }
+    let terminal = resolved.expect("macOS's Terminal");
+    assert!(terminal.runs_scripts_only());
+    let folder = std::path::Path::new("/Users/someone/My Project");
+    let arguments = |command: std::process::Command| -> Vec<std::ffi::OsString> {
+        std::iter::once(command.get_program().to_owned())
+            .chain(command.get_args().map(std::ffi::OsStr::to_owned))
+            .collect()
+    };
+    assert_eq!(
+        arguments(terminal.directory_command(folder)),
+        [
+            "/usr/bin/open",
+            "-a",
+            "Terminal",
+            "/Users/someone/My Project"
+        ]
+    );
+    assert_eq!(
+        arguments(terminal.script_command(&folder.join("build.sh"))),
+        [
+            "/usr/bin/open",
+            "-a",
+            "Terminal",
+            "/Users/someone/My Project/build.sh"
+        ]
+    );
+}
