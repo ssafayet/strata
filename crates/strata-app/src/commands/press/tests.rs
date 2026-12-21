@@ -162,7 +162,9 @@ fn key_press_translation_covers_layouts_fallbacks_keypad_named_and_void_keys() {
     assert!(!named(Logical::ContextMenu, logo).is(CONTEXT_MENU));
     assert!(chord('c', ctrl, NOWHERE).is(COPY) && chord('n', cs, NOWHERE).is(NEW_FOLDER));
     assert_eq!(chord('!', cs, NOWHERE).digit_in(TAB_NUMBERS), Some(1));
-    assert!(typed('h', ctrl_only, NOWHERE).is(HIDDEN_FILES.in_map(Map::Default)));
+    // Control alone runs Ctrl bindings (Ctrl+H; Ctrl+. on macOS, where ⌘H hides the app).
+    let hidden = if cfg!(target_os = "macos") { '.' } else { 'h' };
+    assert!(typed(hidden, ctrl_only, NOWHERE).is(HIDDEN_FILES.in_map(Map::Default)));
     let cyr = typed('с', none, NOWHERE);
     assert!(!cyr.is(pl(Key::c)) && cyr.text() == Some('с'));
 
@@ -195,6 +197,7 @@ fn key_press_translation_covers_layouts_fallbacks_keypad_named_and_void_keys() {
 
 #[test]
 fn the_system_primary_modifier_runs_ctrl_bindings_and_super_stays_distinct() {
+    crate::startup::install_key_library().unwrap();
     // How Rune reports the primary modifier: ⌘ sets `cmd` and `logo` on macOS, Ctrl sets
     // `ctrl` and `cmd` elsewhere.
     let primary = Mods {
