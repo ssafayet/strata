@@ -16,6 +16,11 @@ strata-components.workspace = true
 strata-plugin-ir.workspace = true
 swash.workspace = true
 
+# macOS: Rune's native Metal renderer (no CPU-only fallback there) and AppKit's standard Edit
+# menu. Linux keeps the workspace feature set (docs/macos-port.md).
+[target.'cfg(target_os = "macos")'.dependencies]
+rune = { workspace = true, features = ["metal-backend", "macos-standard-menus"] }
+
 [dev-dependencies]
 
 # The integration demos (examples/), one block each. Keep the blank lines: git conflicts when

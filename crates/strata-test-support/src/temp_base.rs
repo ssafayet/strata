@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 
-use std::{io, os::fd::AsRawFd, path::Path, sync::OnceLock};
+#[cfg(target_os = "linux")]
+use std::os::fd::AsRawFd;
+use std::{io, path::Path, sync::OnceLock};
 
+#[cfg(target_os = "linux")]
 use rustix::{
     fs::{AtFlags, Mode, OFlags},
     io::Errno,
@@ -47,6 +50,13 @@ pub fn probed_once(
     .map_err(io::Error::other)
 }
 
+/// `O_TMPFILE` is Linux-only, so no other base offers unnamed files.
+#[cfg(not(target_os = "linux"))]
+fn links_unnamed_files() -> io::Result<bool> {
+    Ok(false)
+}
+
+#[cfg(target_os = "linux")]
 fn links_unnamed_files() -> io::Result<bool> {
     static PROBED: OnceLock<Result<bool, String>> = OnceLock::new();
     probed_once(&PROBED, |folder| {

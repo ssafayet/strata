@@ -11,6 +11,31 @@ use super::data::ReadLimits;
 use super::error::ReadError;
 
 /// A pipe: the read end, then the write end. Both close on exec.
+///
+/// Without `pipe2`, as on macOS, close-on-exec is set after creation, so a fork and exec on
+/// another thread in between could inherit the ends. Transfers run only on Linux today.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
+    let mut fds = [-1; 2];
+    // SAFETY: `fds` is a writable array of two ints, as pipe requires.
+    if unsafe { libc::pipe(fds.as_mut_ptr()) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: pipe succeeded, so fds[0] is a new descriptor that nothing else owns.
+    let r = unsafe { OwnedFd::from_raw_fd(fds[0]) };
+    // SAFETY: as above, for fds[1].
+    let w = unsafe { OwnedFd::from_raw_fd(fds[1]) };
+    for end in [&r, &w] {
+        // SAFETY: F_SETFD on a descriptor the borrow keeps open; no pointers involved.
+        if unsafe { libc::fcntl(end.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok((r, w))
+}
+
+/// A pipe: the read end, then the write end. Both close on exec.
+#[cfg(target_os = "linux")]
 pub(crate) fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
     let mut fds = [-1; 2];
     // SAFETY: `fds` is a writable array of two ints, as pipe2 requires.

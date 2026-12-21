@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: MIT
 
-#![expect(unsafe_code, reason = "memfd_create for the drag icon's shared memory")]
+#![cfg_attr(
+    target_os = "linux",
+    expect(unsafe_code, reason = "memfd_create for the drag icon's shared memory")
+)]
 
 use std::collections::HashMap;
+#[cfg(target_os = "linux")]
 use std::fs::File;
+#[cfg(target_os = "linux")]
 use std::io::Write;
-use std::os::fd::{AsFd, FromRawFd, OwnedFd};
+#[cfg(target_os = "linux")]
+use std::os::fd::FromRawFd;
+use std::os::fd::{AsFd, OwnedFd};
 use std::sync::Arc;
 
 use rune::{DragOutcome, WindowHandle};
@@ -279,7 +286,14 @@ fn icon_buffer(
     (pool, buffer)
 }
 
+/// Wayland drags exist only on Linux; elsewhere `Transfer::attach` refuses the window first.
+#[cfg(not(target_os = "linux"))]
+fn memfd(_bytes: &[u8]) -> std::io::Result<OwnedFd> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
 /// A sealed-size anonymous file holding `bytes`.
+#[cfg(target_os = "linux")]
 fn memfd(bytes: &[u8]) -> std::io::Result<OwnedFd> {
     // SAFETY: a NUL-terminated name and a flag; no pointers kept.
     let fd = unsafe { libc::memfd_create(c"dnd-icon".as_ptr(), libc::MFD_CLOEXEC) };

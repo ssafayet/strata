@@ -79,6 +79,11 @@ wayland-protocols-misc = { workspace = true, features = ["client"], optional = t
 wayland-protocols-wlr = { workspace = true, features = ["client"], optional = true }
 xkbcommon = { workspace = true, optional = true }
 
+# macOS: Rune's native Metal renderer (no CPU-only fallback there) and AppKit's standard Edit
+# menu. Linux keeps the workspace feature set (docs/macos-port.md).
+[target.'cfg(target_os = "macos")'.dependencies]
+rune = { workspace = true, features = ["metal-backend", "macos-standard-menus"] }
+
 [dev-dependencies]
 rune = { workspace = true, features = ["embedded-fonts", "devtools"] }
 rustix.workspace = true
