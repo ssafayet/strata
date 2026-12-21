@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "Disconnected",
   "%{location} — Disconnected": "%{location} — Disconnected",
-  "Disconnected. This location is no longer mounted.": "Disconnected. This location is no longer mounted."
+  "Disconnected. This location is no longer mounted.": "Disconnected. This location is no longer mounted.",
+  "Go": "Go",
+  "View": "View",
+  "Settings…": "Settings…",
+  "Enclosing Folder": "Enclosing Folder",
+  "As Columns": "As Columns",
+  "As Icons": "As Icons",
+  "As List": "As List",
+  "Show Sidebar": "Show Sidebar",
+  "Movies": "Movies",
+  "Open Privacy Settings": "Open Privacy Settings",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS keeps this folder private. Allow access under Full Disk Access, then retry."
 }

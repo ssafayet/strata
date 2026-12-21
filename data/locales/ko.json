@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "연결 끊김",
   "%{location} — Disconnected": "%{location} — 연결 끊김",
-  "Disconnected. This location is no longer mounted.": "연결이 끊어졌습니다. 이 위치는 더 이상 마운트되어 있지 않습니다."
+  "Disconnected. This location is no longer mounted.": "연결이 끊어졌습니다. 이 위치는 더 이상 마운트되어 있지 않습니다.",
+  "Go": "이동",
+  "View": "보기",
+  "Settings…": "설정…",
+  "Enclosing Folder": "상위 폴더",
+  "As Columns": "열로 보기",
+  "As Icons": "아이콘으로 보기",
+  "As List": "목록으로 보기",
+  "Show Sidebar": "사이드바 보기",
+  "Movies": "동영상",
+  "Open Privacy Settings": "개인정보 보호 설정 열기",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS가 이 폴더를 보호하고 있습니다. ‘전체 디스크 접근 권한’에서 접근을 허용한 후 다시 시도하세요."
 }

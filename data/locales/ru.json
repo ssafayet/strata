@@ -1956,5 +1956,16 @@
   "pt": "пт",
   "Disconnected": "Отключено",
   "%{location} — Disconnected": "%{location} — Отключено",
-  "Disconnected. This location is no longer mounted.": "Отключено. Это расположение больше не подключено."
+  "Disconnected. This location is no longer mounted.": "Отключено. Это расположение больше не подключено.",
+  "Go": "Переход",
+  "View": "Вид",
+  "Settings…": "Настройки…",
+  "Enclosing Folder": "Папка уровнем выше",
+  "As Columns": "Столбцами",
+  "As Icons": "Значками",
+  "As List": "Списком",
+  "Show Sidebar": "Показать боковую панель",
+  "Movies": "Фильмы",
+  "Open Privacy Settings": "Открыть настройки конфиденциальности",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS защищает эту папку. Разрешите доступ в разделе «Полный доступ к диску», затем повторите попытку."
 }

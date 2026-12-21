@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "Disconnesso",
   "%{location} — Disconnected": "%{location} — Disconnesso",
-  "Disconnected. This location is no longer mounted.": "Disconnesso. Questa posizione non è più montata."
+  "Disconnected. This location is no longer mounted.": "Disconnesso. Questa posizione non è più montata.",
+  "Go": "Vai",
+  "View": "Vista",
+  "Settings…": "Impostazioni…",
+  "Enclosing Folder": "Cartella superiore",
+  "As Columns": "Come colonne",
+  "As Icons": "Come icone",
+  "As List": "Come elenco",
+  "Show Sidebar": "Mostra barra laterale",
+  "Movies": "Filmati",
+  "Open Privacy Settings": "Apri impostazioni privacy",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS protegge questa cartella. Consenti l’accesso in «Accesso completo al disco», quindi riprova."
 }

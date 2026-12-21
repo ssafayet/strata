@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "Getrennt",
   "%{location} — Disconnected": "%{location} — Getrennt",
-  "Disconnected. This location is no longer mounted.": "Getrennt. Dieser Speicherort ist nicht mehr eingehängt."
+  "Disconnected. This location is no longer mounted.": "Getrennt. Dieser Speicherort ist nicht mehr eingehängt.",
+  "Go": "Gehe zu",
+  "View": "Darstellung",
+  "Settings…": "Einstellungen…",
+  "Enclosing Folder": "Übergeordneter Ordner",
+  "As Columns": "Als Spalten",
+  "As Icons": "Als Symbole",
+  "As List": "Als Liste",
+  "Show Sidebar": "Seitenleiste anzeigen",
+  "Movies": "Filme",
+  "Open Privacy Settings": "Datenschutzeinstellungen öffnen",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS schützt diesen Ordner. Erlauben Sie den Zugriff unter „Festplattenvollzugriff“ und versuchen Sie es dann erneut."
 }

@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "已中斷連線",
   "%{location} — Disconnected": "%{location}（已中斷連線）",
-  "Disconnected. This location is no longer mounted.": "已中斷連線。此位置已不再掛載。"
+  "Disconnected. This location is no longer mounted.": "已中斷連線。此位置已不再掛載。",
+  "Go": "前往",
+  "View": "顯示方式",
+  "Settings…": "設定…",
+  "Enclosing Folder": "上層資料夾",
+  "As Columns": "以欄顯示",
+  "As Icons": "以圖示顯示",
+  "As List": "以清單顯示",
+  "Show Sidebar": "顯示側邊欄",
+  "Movies": "影片",
+  "Open Privacy Settings": "打開隱私權設定",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS 會保護此資料夾。請在「完整磁碟取用權限」中允許取用，然後再試。"
 }

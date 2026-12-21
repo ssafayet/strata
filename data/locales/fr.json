@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "Déconnecté",
   "%{location} — Disconnected": "%{location} — Déconnecté",
-  "Disconnected. This location is no longer mounted.": "Déconnecté. Cet emplacement n’est plus monté."
+  "Disconnected. This location is no longer mounted.": "Déconnecté. Cet emplacement n’est plus monté.",
+  "Go": "Aller",
+  "View": "Présentation",
+  "Settings…": "Paramètres…",
+  "Enclosing Folder": "Dossier parent",
+  "As Columns": "Par colonnes",
+  "As Icons": "Par icônes",
+  "As List": "Par liste",
+  "Show Sidebar": "Afficher la barre latérale",
+  "Movies": "Films",
+  "Open Privacy Settings": "Ouvrir les réglages de confidentialité",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS protège ce dossier. Autorisez l’accès dans « Accès complet au disque », puis réessayez."
 }

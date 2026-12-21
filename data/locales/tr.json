@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "Bağlantı kesildi",
   "%{location} — Disconnected": "%{location} — Bağlantı kesildi",
-  "Disconnected. This location is no longer mounted.": "Bağlantı kesildi. Bu konum artık bağlı değil."
+  "Disconnected. This location is no longer mounted.": "Bağlantı kesildi. Bu konum artık bağlı değil.",
+  "Go": "Git",
+  "View": "Görüntü",
+  "Settings…": "Ayarlar…",
+  "Enclosing Folder": "Üst klasör",
+  "As Columns": "Sütunlar olarak",
+  "As Icons": "Simgeler olarak",
+  "As List": "Liste olarak",
+  "Show Sidebar": "Kenar çubuğunu göster",
+  "Movies": "Filmler",
+  "Open Privacy Settings": "Gizlilik ayarlarını aç",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS bu klasörü koruyor. “Tam Disk Erişimi” bölümünde erişime izin verin, ardından yeniden deneyin."
 }

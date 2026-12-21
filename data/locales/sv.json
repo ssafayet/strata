@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "Frånkopplad",
   "%{location} — Disconnected": "%{location} — Frånkopplad",
-  "Disconnected. This location is no longer mounted.": "Frånkopplad. Den här platsen är inte längre monterad."
+  "Disconnected. This location is no longer mounted.": "Frånkopplad. Den här platsen är inte längre monterad.",
+  "Go": "Gå",
+  "View": "Innehåll",
+  "Settings…": "Inställningar…",
+  "Enclosing Folder": "Överordnad mapp",
+  "As Columns": "Som kolumner",
+  "As Icons": "Som ikoner",
+  "As List": "Som lista",
+  "Show Sidebar": "Visa sidopanel",
+  "Movies": "Filmer",
+  "Open Privacy Settings": "Öppna integritetsinställningar",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS skyddar den här mappen. Tillåt åtkomst under ”Full skivåtkomst” och försök igen."
 }

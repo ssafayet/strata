@@ -75,7 +75,7 @@ pub(crate) fn install(app: rune::App<App>) -> rune::App<App> {
     app.menu_item(
         MenuItem::with_action(tr("Trash"), go_to_trash)
             .id("go-trash")
-            .menu("Go"),
+            .menu(tr("Go")),
     )
 }
 
@@ -86,7 +86,7 @@ fn item(entry: &'static Entry) -> MenuItem<App> {
     })
     .id(id);
     if let Some(menu) = entry.menu {
-        item = item.menu(menu);
+        item = item.menu(tr(menu));
     }
     if let Some(key) = entry.key.and_then(|key| key.parse::<Shortcut>().ok()) {
         item = item.key_equivalent(key).keys_first();

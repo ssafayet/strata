@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "Leválasztva",
   "%{location} — Disconnected": "%{location} — Leválasztva",
-  "Disconnected. This location is no longer mounted.": "Leválasztva. Ez a hely már nincs csatolva."
+  "Disconnected. This location is no longer mounted.": "Leválasztva. Ez a hely már nincs csatolva.",
+  "Go": "Ugrás",
+  "View": "Nézet",
+  "Settings…": "Beállítások…",
+  "Enclosing Folder": "Szülőmappa",
+  "As Columns": "Oszlopokként",
+  "As Icons": "Ikonokként",
+  "As List": "Listaként",
+  "Show Sidebar": "Oldalsáv megjelenítése",
+  "Movies": "Filmek",
+  "Open Privacy Settings": "Adatvédelmi beállítások megnyitása",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "A macOS védi ezt a mappát. Engedélyezze a hozzáférést a „Teljes lemezhozzáférés” résznél, majd próbálja újra."
 }

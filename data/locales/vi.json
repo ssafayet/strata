@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "Đã ngắt kết nối",
   "%{location} — Disconnected": "%{location} — Đã ngắt kết nối",
-  "Disconnected. This location is no longer mounted.": "Đã ngắt kết nối. Vị trí này không còn được gắn kết."
+  "Disconnected. This location is no longer mounted.": "Đã ngắt kết nối. Vị trí này không còn được gắn kết.",
+  "Go": "Đi",
+  "View": "Xem",
+  "Settings…": "Cài đặt…",
+  "Enclosing Folder": "Thư mục chứa",
+  "As Columns": "Dạng cột",
+  "As Icons": "Dạng biểu tượng",
+  "As List": "Dạng danh sách",
+  "Show Sidebar": "Hiển thị thanh bên",
+  "Movies": "Phim",
+  "Open Privacy Settings": "Mở cài đặt quyền riêng tư",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS bảo vệ thư mục này. Hãy cho phép truy cập trong “Truy cập toàn bộ ổ đĩa” rồi thử lại."
 }

@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "切断されました",
   "%{location} — Disconnected": "%{location}（切断されました）",
-  "Disconnected. This location is no longer mounted.": "切断されました。この場所はマウントされていません。"
+  "Disconnected. This location is no longer mounted.": "切断されました。この場所はマウントされていません。",
+  "Go": "移動",
+  "View": "表示",
+  "Settings…": "設定…",
+  "Enclosing Folder": "親フォルダー",
+  "As Columns": "カラム表示",
+  "As Icons": "アイコン表示",
+  "As List": "リスト表示",
+  "Show Sidebar": "サイドバーを表示",
+  "Movies": "ムービー",
+  "Open Privacy Settings": "プライバシー設定を開く",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS はこのフォルダーを保護しています。「フルディスクアクセス」でアクセスを許可してから、もう一度お試しください。"
 }

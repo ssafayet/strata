@@ -1956,5 +1956,16 @@
   "pt": "pt",
   "Disconnected": "Rozłączono",
   "%{location} — Disconnected": "%{location} — Rozłączono",
-  "Disconnected. This location is no longer mounted.": "Rozłączono. Ta lokalizacja nie jest już zamontowana."
+  "Disconnected. This location is no longer mounted.": "Rozłączono. Ta lokalizacja nie jest już zamontowana.",
+  "Go": "Idź",
+  "View": "Widok",
+  "Settings…": "Ustawienia…",
+  "Enclosing Folder": "Folder nadrzędny",
+  "As Columns": "Jako kolumny",
+  "As Icons": "Jako ikony",
+  "As List": "Jako lista",
+  "Show Sidebar": "Pokaż pasek boczny",
+  "Movies": "Filmy",
+  "Open Privacy Settings": "Otwórz ustawienia prywatności",
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS chroni ten folder. Zezwól na dostęp w sekcji „Pełny dostęp do dysku”, a następnie spróbuj ponownie."
 }
