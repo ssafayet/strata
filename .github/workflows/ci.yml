@@ -415,6 +415,55 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  macos:
+    name: macOS build, lint, and port tests
+    runs-on: macos-15
+    timeout-minutes: 60
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTUP_TOOLCHAIN: "1.99.1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the GLib, Poppler, and xkbcommon libraries
+        run: brew install pkg-config glib gdk-pixbuf poppler libxkbcommon
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+
+      - name: Restore Cargo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: macos-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: macos-cargo-
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: Link the strata binary
+        run: cargo build --bin strata --locked
+
+      # The macOS adapters' own tests; the Linux suite runs in the container jobs above.
+      - name: Run the macOS port tests
+        run: ./scripts/test-macos.sh
+
+      - name: Save Cargo cache
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: macos-cargo-${{ hashFiles('Cargo.lock') }}
+
   release-scripts:
     name: Release workflow scripts
     runs-on: ubuntu-24.04
