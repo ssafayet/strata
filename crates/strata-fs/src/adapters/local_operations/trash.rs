@@ -157,7 +157,12 @@ fn verify_trash(
             &crate::i18n::tr(NOT_MOVED_REASON),
         ));
     }
-    Ok(match pin.location() {
+    let location = pin.location();
+    #[cfg(target_os = "macos")]
+    if let Some(trashed) = location.as_deref().filter(|location| in_trash(location)) {
+        crate::adapters::macos_trash::record(path, trashed);
+    }
+    Ok(match location {
         Some(location) if !in_trash(&location) => trashed_instead(path),
         _ => Some(trashed_identity(stat, identity_at(fs(), at.dir))),
     })
