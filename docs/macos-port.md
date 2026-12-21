@@ -17,18 +17,22 @@ Work lands on the `feat/macos-port` branch, behind `cfg(target_os = "macos")` or
   ([design](#design-file-operations-on-macos)); copy, paste, and drag and drop go through
   NSPasteboard. CI's `macos` job runs clippy, links the binary, and runs
   `scripts/test-macos.sh` on every PR. See [Phases 1 and 2](#phases-1-and-2).
-- [ ] **Phase 2: Native adapters.** Done: volumes, the Trash, APFS and HFS+ names and swaps,
-  UTType content types, `UF_HIDDEN` and packages, `~/Library` paths, system appearance, the
-  Command keymap, the menu bar and window buttons, Quick Look thumbnails, and privacy
-  guidance. Left: Put Back and undo for trashed items, `clonefile` copies, and the new
-  strings in all 16 languages (the owner deferred translation). See
-  [Phases 1 and 2](#phases-1-and-2).
-- [ ] **Phase 3: Preview sandbox.** Previews go through Quick Look, AVFoundation, and
-  CoreGraphics first. Strata's own parsers run only inside a Seatbelt or XPC sandbox with the
-  Linux resource limits. Nothing parses untrusted files in the application process.
-- [ ] **Phase 4: Packaging.** A `.app` bundle with bundled or removed dylibs, Developer ID
-  signing with the hardened runtime, notarization, a DMG, a Homebrew cask, and a signed
-  updater that replaces the `.app`.
+- [x] **Phase 2: Native adapters.** Volumes, the Trash with Restore and undo, APFS and HFS+
+  names and swaps, UTType content types, `UF_HIDDEN` and packages, `~/Library` paths, system
+  appearance, the Command keymap, the menu bar and window buttons, Terminal, Quick Look
+  thumbnails, and privacy guidance, with every string in all 16 languages. Left for later:
+  `clonefile` copies. See [Phases 1 and 2](#phases-1-and-2).
+- [ ] **Phase 3: Preview sandbox.** Done: still images, camera RAW, covers, and a PDF's first
+  page preview through Quick Look, outside Strata's process; text and Markdown preview as
+  on Linux. Left: archives, audio and video, 3D models, and every page of a PDF, which need
+  Strata's own parsers inside a Seatbelt or XPC sandbox with the Linux resource limits.
+  Until then they say Strata can't preview them on this system yet.
+- [ ] **Phase 4: Packaging.** Done: `scripts/package-macos.sh` builds `Strata.app` with its
+  libraries inside, an icon, privacy prompts, and a DMG; it signs ad hoc, or with a
+  Developer ID and the hardened runtime, and notarizes when given a notarytool profile. CI's
+  `macOS app` workflow builds the DMG on macOS 15. Left: a Developer ID certificate and
+  notary credentials for releases, a Homebrew cask, and an updater that replaces the `.app`
+  (the app is built with the updater off). See [Packaging](#packaging).
 - [ ] **Phase 5: Testing and CI.** A macOS CI job for build, clippy, and headless Rust tests,
   plus adapter tests (trash, volumes, APFS clones, case-insensitive conflicts). QA scenarios
   keep running in the Linux container.
@@ -144,13 +148,14 @@ Unsupported on macOS, each with an existing fallback:
 | Menu bar | Settings, File, Go, and View menus run Strata's commands, with their shortcuts |
 | Keys | Command is the primary modifier; labels use ⌘⌥⇧⌃ |
 | Window | Traffic lights over the header; the theme follows the system appearance |
-| Thumbnails | Quick Look (`qlmanage -t`), held from file operations like the sandbox's renders |
+| Thumbnails, previews | Quick Look (`qlmanage -t`) for images, camera RAW, covers, and a PDF's first page, held from file operations like the sandbox's renders; `sips` reads an image's size |
+| Restore, undo trash | Strata records where each item it trashes came from (with the item's inode) under its data folder; Restore and undo read those records |
+| Terminal | With no terminal on `PATH` (an app started from the Dock has only the system's), folders and scripts open in Terminal |
 
 ### Left for later
 
-- **Put Back and undo for trashed items.** Restoring reads freedesktop.org `.trashinfo` files,
-  which macOS does not write, so **Restore** fails and trashing cannot be undone. macOS
-  keeps the origin in Finder's private `.DS_Store` records; Strata needs its own journal.
+- **Items Finder trashed.** Finder keeps where they came from in its private `.DS_Store`
+  records, so Strata can restore only what Strata trashed; Finder's Put Back still works.
 - **`clonefile` copies.** `fcopyfile` with `COPYFILE_CLONE` does not clone into an open file,
   and Strata's copies write into a staged file they opened, so copies are full copies. The
   engine would have to clone when it creates the stage.
@@ -159,19 +164,11 @@ Unsupported on macOS, each with an existing fallback:
 - **Volumes.** Rows have no Properties, Format, or lock; disk images and network shares
   show only through `/Volumes`.
 
-### Strings still in English only
+### Strings
 
-The owner chose to leave translation for later, so these strings are in no locale catalog
-and show in English in every language:
-
-- Sidebar: "Movies".
-- Menu bar: "Settings…", "Enclosing Folder", "As Columns", "As Icons", "As List",
-  "Show Sidebar".
-- Privacy: "Open Privacy Settings", "macOS keeps this folder private. Allow access under
-  Full Disk Access, then retry.".
-
-The other menu items reuse catalogued command names. Errors from `open` and `diskutil`
-show the tools' own text.
+Every macOS string is in all 16 languages. Rune draws the app menu's own items (About,
+Hide, Quit) and the privacy prompts in `Info.plist` are English; errors from `open` and
+`diskutil` show the tools' own text.
 
 ### Tests
 
@@ -183,6 +180,25 @@ properties, and search-palette thumbnail tests in `strata-app`. Each change was 
 against the same filtered run before it. The placement failures are fixtures that assume a
 case-sensitive volume (writing `report` and then `Report` makes one file on APFS) or the
 freedesktop.org trash; case-only renames themselves pass on APFS.
+
+## Packaging
+
+```sh
+./scripts/package-macos.sh [OUTPUT_DIR]          # ad hoc: runs on this Mac only
+STRATA_SIGN_IDENTITY="Developer ID Application: …" \
+STRATA_NOTARY_PROFILE=strata ./scripts/package-macos.sh
+```
+
+The script builds a release binary with the updater off, copies every library outside
+`/System` and `/usr/lib` into `Contents/Frameworks` with its references rewritten to
+`@rpath`, adds the plugins under `Contents/Resources`, draws the icon from the SVG
+(`packaging/macos/icon.swift`), fills `Info.plist`, signs, checks that the app starts on its
+own libraries, and makes the DMG. `LSMinimumSystemVersion` is the newest minimum of the
+binary and its libraries, so build releases on the oldest macOS to support: Homebrew on
+macOS 26 gives a macOS 26 app, and CI's macOS 15 runner a macOS 15 one. The app is about
+115 MB and the DMG about 55 MB, most of it Poppler and its dependencies, which only the
+Linux sandbox uses. Store the notary credentials once with
+`xcrun notarytool store-credentials strata`.
 
 ## Phase 0 findings
 
