@@ -11,19 +11,18 @@ Work lands on the `feat/macos-port` branch, behind `cfg(target_os = "macos")` or
 
 - [ ] **Phase 0: Feasibility spike.** Find out what breaks, and whether Rune and GLib hold up
   on macOS. See [Phase 0 findings](#phase-0-findings).
-- [ ] **Phase 1: Compile and launch.** Done so far: the core, platform, and Rune crates
-  compile, the preview sandbox fails closed, `strata-fs` works through its `sys` layer
-  ([design](#design-file-operations-on-macos)), and the whole workspace passes clippy and
-  links a `strata` binary on macOS. Next: launch it and fix what breaks at runtime.
-  Exit criteria: the workspace type-checks on `aarch64-apple-darwin`.
-  The preview sandbox fails closed off Linux. Stub adapters report "unsupported". `strata ~/`
-  opens a window that browses, copies, moves, and renames local files. CI checks the macOS
-  target on every PR.
-- [ ] **Phase 2: Native adapters.** Volumes (`getmntinfo`, DiskArbitration), trash and restore
-  (`NSFileManager`), the copy engine (`renamex_np`, `clonefile`, `copyfile`), APFS name rules,
-  LaunchServices and UTType for Open With, Quick Look thumbnails, `UF_HIDDEN` and bundles,
-  `~/Library` paths, system appearance, a Command-based keymap with ⌘⌥⇧⌃ labels, a native menu
-  bar and window buttons, and privacy (TCC) guidance. New strings in all 16 languages.
+- [x] **Phase 1: Compile and launch.** The workspace type-checks and passes clippy on
+  `aarch64-apple-darwin`. The preview sandbox fails closed off Linux. `strata ~/` browses,
+  copies, moves, and renames local files through the `sys` layer
+  ([design](#design-file-operations-on-macos)); copy, paste, and drag and drop go through
+  NSPasteboard. CI's `macos` job runs clippy, links the binary, and runs
+  `scripts/test-macos.sh` on every PR. See [Phases 1 and 2](#phases-1-and-2).
+- [ ] **Phase 2: Native adapters.** Done: volumes, the Trash, APFS and HFS+ names and swaps,
+  UTType content types, `UF_HIDDEN` and packages, `~/Library` paths, system appearance, the
+  Command keymap, the menu bar and window buttons, Quick Look thumbnails, and privacy
+  guidance. Left: Put Back and undo for trashed items, `clonefile` copies, and the new
+  strings in all 16 languages (the owner deferred translation). See
+  [Phases 1 and 2](#phases-1-and-2).
 - [ ] **Phase 3: Preview sandbox.** Previews go through Quick Look, AVFoundation, and
   CoreGraphics first. Strata's own parsers run only inside a Seatbelt or XPC sandbox with the
   Linux resource limits. Nothing parses untrusted files in the application process.
@@ -121,11 +120,69 @@ Unsupported on macOS, each with an existing fallback:
   unreachable server.
 - **Mount changes arrive within 2 s.** macOS has no descriptor that wakes on a mount change, so
   the table is polled. A caller that asks for a fresh table still gets one at once.
-  DiskArbitration events can replace the poll in Phase 2.
-- **Filesystem names are Linux's.** The table reports `msdos` as `vfat`, `smbfs` as `cifs`, and
-  macFUSE as `fuseblk`, so the existing mount profiles apply. APFS and HFS+ keep their names
-  and get the default profile; they are not in the atomic-exchange list yet, so replacements
-  take the stepwise path.
+  DiskArbitration events could replace the poll.
+- **Filesystem names are Linux's.** The table reports `msdos` as `vfat` and macFUSE as
+  `fuseblk`, so the existing mount profiles apply. APFS and HFS+ keep their names, with
+  their own name rules, and are in the atomic-exchange list (`renamex_np` with
+  `RENAME_SWAP`); `smbfs` shares the SMB profile.
+
+## Phases 1 and 2
+
+### What changed
+
+| Area | On macOS |
+| --- | --- |
+| Clipboard, drag and drop | Rune's NSPasteboard clipboard and its AppKit drops and drags; the Wayland shims stay Linux-only |
+| Strata's own files | Settings in `~/Library/Application Support/Strata`, state and data under it, caches in `~/Library/Caches/Strata`. A set `XDG_*_HOME` still wins |
+| APFS, HFS+ | Mount profiles with UTF-8 names; swaps in place through `renamex_np` |
+| Hidden entries | Entries with `UF_HIDDEN` (`chflags hidden`) are hidden like dotfiles, in listings and search |
+| Content types | GIO's UTIs become MIME types where Strata reads them, and back where it asks GIO (descriptions, default apps, Open With) |
+| Packages | `.app`, `.bundle`, `.rtfd` and other `com.apple.package` folders open with `open`, not as folders |
+| Trash | The Trash place is `~/.Trash`; browsing, trashing, deleting from it, and emptying it work |
+| Privacy (TCC) | A folder macOS hides says so and offers **Open Privacy Settings** (Full Disk Access) |
+| Volumes | Rows for the shown mounts in `/Volumes` (GIO lists none); eject runs `diskutil eject`, or `diskutil unmount` for a share |
+| Menu bar | Settings, File, Go, and View menus run Strata's commands, with their shortcuts |
+| Keys | Command is the primary modifier; labels use ⌘⌥⇧⌃ |
+| Window | Traffic lights over the header; the theme follows the system appearance |
+| Thumbnails | Quick Look (`qlmanage -t`), held from file operations like the sandbox's renders |
+
+### Left for later
+
+- **Put Back and undo for trashed items.** Restoring reads freedesktop.org `.trashinfo` files,
+  which macOS does not write, so **Restore** fails and trashing cannot be undone. macOS
+  keeps the origin in Finder's private `.DS_Store` records; Strata needs its own journal.
+- **`clonefile` copies.** `fcopyfile` with `COPYFILE_CLONE` does not clone into an open file,
+  and Strata's copies write into a staged file they opened, so copies are full copies. The
+  engine would have to clone when it creates the stage.
+- **Finder's navigation keys.** Back, Forward, and Enclosing Folder keep Strata's ⌥←, ⌥→, and
+  ⌥↑; Finder uses ⌘[, ⌘], and ⌘↑.
+- **Volumes.** Rows have no Properties, Format, or lock; disk images and network shares
+  show only through `/Volumes`.
+
+### Strings still in English only
+
+The owner chose to leave translation for later, so these strings are in no locale catalog
+and show in English in every language:
+
+- Sidebar: "Movies".
+- Menu bar: "Settings…", "Enclosing Folder", "As Columns", "As Icons", "As List",
+  "Show Sidebar".
+- Privacy: "Open Privacy Settings", "macOS keeps this folder private. Allow access under
+  Full Disk Access, then retry.".
+
+The other menu items reuse catalogued command names. Errors from `open` and `diskutil`
+show the tools' own text.
+
+### Tests
+
+`scripts/test-macos.sh` runs the macOS adapters' tests (CI's `macos` job). Wider scoped runs
+on macOS fail in places that already failed before these phases: config-link refusals in
+`strata-core`, non-UTF-8 fixtures, Linux mount fixtures, and placement tests in
+`strata-fs`, the preview sandbox's tests in `strata-preview`, and chooser, Open With,
+properties, and search-palette thumbnail tests in `strata-app`. Each change was checked
+against the same filtered run before it. The placement failures are fixtures that assume a
+case-sensitive volume (writing `report` and then `Report` makes one file on APFS) or the
+freedesktop.org trash; case-only renames themselves pass on APFS.
 
 ## Phase 0 findings
 
