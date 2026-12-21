@@ -13,7 +13,6 @@ mod tests;
 
 use std::{cell::Cell, rc::Rc};
 
-use gio::prelude::*;
 use rune::{KeyEvent, Tx};
 use strata_core::i18n::tr;
 use strata_desktop::keys::{
@@ -413,7 +412,7 @@ fn confirm_selected(app: &mut App) {
 
 fn set_as_default(app: &gio::AppInfo, content_types: &[String]) {
     for content_type in content_types {
-        if let Err(error) = app.set_as_default_for_type(content_type) {
+        if let Err(error) = strata_preview::content_type::set_default_app(app, content_type) {
             tracing::warn!(%content_type, %error, "unable to set default application");
         }
     }

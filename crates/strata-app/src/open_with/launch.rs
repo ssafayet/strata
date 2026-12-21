@@ -314,7 +314,7 @@ async fn resolve_default_application(file: &gio::File) -> Result<DefaultApplicat
         None
     } else {
         let requires_uris = requires_uri_handlers(std::slice::from_ref(file));
-        gio::AppInfo::default_for_type(&content_type, requires_uris)
+        strata_preview::content_type::default_app(&content_type, requires_uris)
     };
     Ok(DefaultApplication {
         content_type,

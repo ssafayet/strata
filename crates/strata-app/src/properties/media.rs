@@ -143,7 +143,10 @@ async fn probe_media_kind(path: &PathBuf, cancel: &Cancellation) -> Option<bool>
     if cancel.is_cancelled() || info.file_type() != gio::FileType::Regular {
         return None;
     }
-    let reported = content_type_of(&info).and_then(|ct| gio::content_type_get_mime_type(&ct))?;
+    let reported = content_type_of(&info).and_then(|ct| {
+        gio::content_type_get_mime_type(&strata_preview::content_type::to_gio(&ct))
+            .map(|mime| strata_preview::content_type::from_gio(&mime))
+    })?;
     let mime = refine_reported_content_type(&reported, path);
     let image = mime.starts_with("image/");
     (image || mime.starts_with("audio/") || mime.starts_with("video/")).then_some(image)

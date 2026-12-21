@@ -100,6 +100,7 @@ pub fn content_type_of(info: &gio::FileInfo) -> Option<glib::GString> {
     ]
     .into_iter()
     .find_map(|attribute| info.attribute_string(attribute))
+    .map(|content_type| strata_preview::content_type::from_gio(&content_type).into())
 }
 
 #[cfg(test)]

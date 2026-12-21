@@ -36,8 +36,10 @@ pub(crate) struct ConversionConsent {
 pub(crate) fn image_target(app: &App, path: &Path, kind: ImageKind) -> Option<PathBuf> {
     let active = app.chooser.active.as_ref()?;
     let filter = active.selected_compiled_filter();
-    let content_type = gio::content_type_from_mime_type(kind.mime())
-        .map_or_else(|| kind.mime().to_owned(), String::from);
+    let content_type = gio::content_type_from_mime_type(kind.mime()).map_or_else(
+        || kind.mime().to_owned(),
+        |known| strata_preview::content_type::from_gio(&known),
+    );
     let matches = |candidate: &Path| {
         let name = candidate
             .file_name()

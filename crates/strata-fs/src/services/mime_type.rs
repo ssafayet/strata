@@ -89,7 +89,7 @@ fn guess_mime_description(name: &str) -> String {
     if content_type.is_empty() || content_type == "application/octet-stream" {
         return OTHER_TYPE_NAME.to_owned();
     }
-    let description = gio::content_type_get_description(&content_type);
+    let description = strata_preview::content_type::description(&content_type);
     if description.is_empty() {
         return OTHER_TYPE_NAME.to_owned();
     }
