@@ -369,13 +369,22 @@ fn timed_launcher(app: &gio::AppInfo, position: Option<Duration>) -> Option<gio:
     } else {
         gio::AppInfoCreateFlags::NONE
     };
-    if app
-        .downcast_ref::<gio_unix::DesktopAppInfo>()
-        .is_some_and(|desktop| desktop.boolean("StartupNotify"))
-    {
+    if starts_with_notification(app) {
         flags |= gio::AppInfoCreateFlags::SUPPORTS_STARTUP_NOTIFICATION;
     }
     gio::AppInfo::create_from_commandline(command_line, Some(app.name().as_str()), flags).ok()
+}
+
+#[cfg(target_os = "linux")]
+fn starts_with_notification(app: &gio::AppInfo) -> bool {
+    app.downcast_ref::<gio_unix::DesktopAppInfo>()
+        .is_some_and(|desktop| desktop.boolean("StartupNotify"))
+}
+
+/// Startup notification is a freedesktop.org protocol.
+#[cfg(not(target_os = "linux"))]
+fn starts_with_notification(_app: &gio::AppInfo) -> bool {
+    false
 }
 
 fn is_placeholder(token: &str) -> bool {

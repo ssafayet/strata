@@ -21,12 +21,16 @@ pub(crate) fn wait_for_exit(child: &mut Child, timeout: Duration) -> Option<Exit
     if let Some(status) = child.try_wait().ok()? {
         return Some(status);
     }
+    #[cfg(target_os = "linux")]
     let pidfd = i32::try_from(child.id())
         .ok()
         .and_then(rustix::process::Pid::from_raw)
         .and_then(|pid| {
             rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty()).ok()
         });
+    // Without pidfds the wait below falls back to polling the child.
+    #[cfg(not(target_os = "linux"))]
+    let pidfd: Option<rustix::fd::OwnedFd> = None;
     loop {
         if let Some(status) = child.try_wait().ok()? {
             return Some(status);

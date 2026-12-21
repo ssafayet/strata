@@ -645,3 +645,18 @@ impl Host for Session {
         Ok(result)
     }
 }
+
+/// An unnamed file shared with the compositor.
+#[cfg(target_os = "linux")]
+fn anonymous_file(name: &str) -> std::io::Result<std::os::fd::OwnedFd> {
+    Ok(rustix::fs::memfd_create(
+        name,
+        rustix::fs::MemfdFlags::CLOEXEC,
+    )?)
+}
+
+/// QA sessions drive a Wayland compositor, which only the Linux container runs.
+#[cfg(not(target_os = "linux"))]
+fn anonymous_file(_name: &str) -> std::io::Result<std::os::fd::OwnedFd> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}

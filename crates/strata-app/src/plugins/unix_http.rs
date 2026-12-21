@@ -7,14 +7,17 @@
 //! to. One monotonic deadline covers connect, write and read; cancellation is polled in 50 ms
 //! `poll(2)` slices. Headers, trailers and the body (4 MiB) are byte-capped.
 
-use std::ffi::CString;
-use std::fs;
 use std::io;
-use std::mem::{MaybeUninit, offset_of};
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::io::{AsRawFd, FromRawFd, OwnedFd, RawFd};
-use std::path::Path;
+use std::os::unix::io::{AsRawFd, OwnedFd, RawFd};
 use std::time::{Duration, Instant};
+#[cfg(target_os = "linux")]
+use std::{
+    ffi::CString,
+    fs,
+    mem::{MaybeUninit, offset_of},
+    os::unix::{ffi::OsStrExt, io::FromRawFd},
+    path::Path,
+};
 
 use strata_luau::{HostError, HostResult, UnixHttpGetRequest, UnixHttpResponse};
 use strata_plugin_ir::{
@@ -108,6 +111,7 @@ fn validate_request<'a>(
     Ok(host)
 }
 
+#[cfg(target_os = "linux")]
 fn connect_unix_socket(
     socket_path: &str,
     deadline: Instant,
@@ -138,6 +142,21 @@ fn connect_unix_socket(
     Ok(sock_fd)
 }
 
+/// Connecting safely needs the socket pinned by an `O_PATH` descriptor and connected through
+/// `/proc/self/fd`, so a swapped path cannot redirect it; other systems have neither, so the
+/// request is refused rather than made without that guarantee.
+#[cfg(not(target_os = "linux"))]
+fn connect_unix_socket(
+    _socket_path: &str,
+    _deadline: Instant,
+    _cancel: &Cancellation,
+) -> HostResult<OwnedFd> {
+    Err(HostError::Unsupported(
+        "unix_http needs Linux's descriptor-pinned socket connect".to_owned(),
+    ))
+}
+
+#[cfg(target_os = "linux")]
 #[expect(
     unsafe_code,
     reason = "O_DIRECTORY open(2) required for TOCTOU-free openat(2) socket validation"
@@ -160,6 +179,7 @@ fn open_directory_fd(dir: &Path) -> HostResult<OwnedFd> {
     Ok(unsafe { OwnedFd::from_raw_fd(raw) })
 }
 
+#[cfg(target_os = "linux")]
 #[expect(
     unsafe_code,
     reason = "O_PATH | O_NOFOLLOW openat(2) atomically rejects leaf symlinks"
@@ -188,6 +208,7 @@ fn open_socket_leaf_fd(parent_fd: &OwnedFd, leaf: &std::ffi::OsStr) -> HostResul
     Ok(unsafe { OwnedFd::from_raw_fd(raw) })
 }
 
+#[cfg(target_os = "linux")]
 #[expect(
     unsafe_code,
     reason = "fstat(2) on O_PATH fd asserts target inode is S_IFSOCK"
@@ -209,6 +230,7 @@ fn assert_is_socket(leaf_fd: &OwnedFd) -> HostResult<()> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
 #[expect(
     unsafe_code,
     reason = "socket(2) with SOCK_NONBLOCK | SOCK_CLOEXEC for non-blocking Unix connect"
@@ -229,6 +251,7 @@ fn create_nonblocking_unix_socket() -> HostResult<OwnedFd> {
     Ok(unsafe { OwnedFd::from_raw_fd(raw) })
 }
 
+#[cfg(target_os = "linux")]
 #[expect(
     unsafe_code,
     reason = "AF_UNIX connect(2) to /proc/self/fd/<leaf_fd> pins validated socket inode"
@@ -293,6 +316,7 @@ fn connect_via_proc_fd(
     }
 }
 
+#[cfg(target_os = "linux")]
 #[expect(
     unsafe_code,
     reason = "getsockopt(SO_ERROR) verifies async non-blocking connect completion"
@@ -878,6 +902,7 @@ fn last_errno() -> libc::c_int {
     io::Error::last_os_error().raw_os_error().unwrap_or(0)
 }
 
+#[cfg(target_os = "linux")]
 fn map_connect_io_error(err: io::Error) -> HostError {
     match err.kind() {
         io::ErrorKind::NotFound => HostError::NotFound(err.to_string()),

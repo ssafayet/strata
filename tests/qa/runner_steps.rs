@@ -319,11 +319,18 @@ impl ProcStep {
             let raw = pid(target)?;
             let target = rustix::process::Pid::from_raw(raw)
                 .ok_or_else(|| format!("{target} is not a pid"))?;
-            let pidfd = rustix::process::pidfd_open(target, rustix::process::PidfdFlags::empty())
-                .map_err(|error| format!("cannot open {target:?}: {error}"))?;
-            parent_is_app(raw).map_err(|error| format!("refusing to kill: {error}"))?;
-            return rustix::process::pidfd_send_signal(&pidfd, rustix::process::Signal::KILL)
-                .map_err(|error| format!("cannot kill {target:?}: {error}"));
+            #[cfg(target_os = "linux")]
+            {
+                let pidfd =
+                    rustix::process::pidfd_open(target, rustix::process::PidfdFlags::empty())
+                        .map_err(|error| format!("cannot open {target:?}: {error}"))?;
+                parent_is_app(raw).map_err(|error| format!("refusing to kill: {error}"))?;
+                return rustix::process::pidfd_send_signal(&pidfd, rustix::process::Signal::KILL)
+                    .map_err(|error| format!("cannot kill {target:?}: {error}"));
+            }
+            // QA runs in the Linux container; killing safely needs a pidfd.
+            #[cfg(not(target_os = "linux"))]
+            return Err(format!("cannot kill {target:?} without pidfds"));
         }
         let deadline = Instant::now() + self.timeout_ms.map_or(DEFAULT_WAIT, Duration::from_millis);
         loop {

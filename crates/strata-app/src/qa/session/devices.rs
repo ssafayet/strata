@@ -289,7 +289,7 @@ where
 
 /// The compositor maps the file, so it holds the keymap and its terminating NUL.
 fn keymap_file(text: &str) -> Result<OwnedFd, String> {
-    let descriptor = rustix::fs::memfd_create("strata-qa-keymap", rustix::fs::MemfdFlags::CLOEXEC)
+    let descriptor = super::anonymous_file("strata-qa-keymap")
         .map_err(|error| format!("cannot create the keymap file: {error}"))?;
     let mut file = std::fs::File::from(descriptor);
     file.write_all(text.as_bytes())
