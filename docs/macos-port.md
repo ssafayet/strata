@@ -11,7 +11,9 @@ Work lands on the `feat/macos-port` branch, behind `cfg(target_os = "macos")` or
 
 - [ ] **Phase 0: Feasibility spike.** Find out what breaks, and whether Rune and GLib hold up
   on macOS. See [Phase 0 findings](#phase-0-findings).
-- [ ] **Phase 1: Compile and launch.** The workspace type-checks on `aarch64-apple-darwin`.
+- [ ] **Phase 1: Compile and launch.** Done so far: the core, platform, and Rune crates
+  compile, and the preview sandbox fails closed. Next: a macOS `FsOps` for `strata-fs`.
+  Exit criteria: the workspace type-checks on `aarch64-apple-darwin`.
   The preview sandbox fails closed off Linux. Stub adapters report "unsupported". `strata ~/`
   opens a window that browses, copies, moves, and renames local files. CI checks the macOS
   target on every PR.
@@ -48,10 +50,13 @@ Measured on macOS 26 (Apple silicon) with Rust 1.99.1 and Homebrew GLib 2.90, at
 - [x] Build a Rune window with `strata-kit` and `strata-components` on Metal.
 - [x] Run the GLib loop shim under macOS.
 - [x] Probe GIO on macOS: content types, hidden files, trash, monitors, default apps.
-- [ ] Launch the gallery window and check rendering, input, and text on macOS.
-- [ ] Clear the preview sandbox layer (Phase 1's first change) and catalogue `strata-fs`,
-  `strata-desktop`, and `strata-app` compile errors.
-- [ ] Go or no-go.
+- [x] Render the gallery on Metal offscreen (`strata-gallery --snap`) and open its window.
+  Text, Lucide icons, theme colors, and dark mode render; 60 frames at 60 fps with none over
+  budget. Interactive input is still to be checked by hand.
+- [x] Clear the preview sandbox layer (Phase 1's first change) and catalogue `strata-fs`.
+- [ ] Catalogue `strata-desktop` and `strata-app`, which wait on `strata-fs`.
+- [ ] Go or no-go. So far every finding points to go: the blockers are the expected Linux
+  adapters, not Rune or GLib.
 
 ### What compiles
 
@@ -61,12 +66,20 @@ Measured on macOS 26 (Apple silicon) with Rust 1.99.1 and Homebrew GLib 2.90, at
 | `strata-kit`, `strata-components`, `strata-gallery` | Compile unchanged. The gallery binary links with `metal-backend` |
 | `strata-luau`, `strata-plugin-ir`, `strata-qa` | Compile unchanged |
 | `strata-core`, `strata-platform`, `strata-test-support` | Compile after five fixes for Linux-only calls (`gettid`, `pipe2`, `memfd_create`, `O_TMPFILE`) |
-| `strata-preview` | 57 errors, all in the bubblewrap, `landlock`, and `seccomp` sandbox |
-| `strata-fs`, `strata-desktop`, `strata-app` | Not reached yet: they depend on `strata-preview` |
+| `strata-preview` | Compiles. The sandbox fails closed off Linux (see [Preview sandbox off Linux](#preview-sandbox-off-linux)) |
+| `strata-fs` | 126 errors (154 with tests), about 90% in `adapters/local_operations` |
+| `strata-desktop`, `strata-app` | Not reached yet: they depend on `strata-fs` |
 
 Of the ~816 non-test source files in the three unreached crates, about 96 use Linux-only
 interfaces. They cluster in GVfs locations, udev, mountinfo and `/run/media` volumes,
 freedesktop D-Bus services, and `O_PATH` and `statx` in the filesystem layer.
+
+`strata-fs`'s errors come from the primitives its race-free file operations are built on:
+`O_PATH` and `AT_EMPTY_PATH` handle opens, `statx`, `openat2` with `RESOLVE_BENEATH`, and
+`mode_t` being `u16` on macOS. A long tail follows: `copy_file_range`, `FICLONE`, `eventfd`,
+`name_to_handle_at`, `syncfs`, `statfs` fields, and Linux-only `gio_unix` mount items. Most
+calls already go through the `FsOps` seam (`fs_ops.rs`, 38 errors) and `native_fs.rs`
+(18), so a macOS `FsOps` is the next change.
 
 The preview helpers' C libraries (`poppler`, `gdk-pixbuf`) build from Homebrew. Phase 3
 decides whether macOS keeps them.
@@ -89,6 +102,24 @@ decides whether macOS keeps them.
 - **Privacy (TCC).** A terminal without Full Disk Access cannot list `~/.Trash`. Strata will
   meet the same denials in Desktop, Documents, Downloads, and removable volumes.
 
+### Preview sandbox off Linux
+
+Bubblewrap is Strata's only confinement for native parsers. `sandbox::bubblewrap()` is now the
+one place every helper launch looks it up. Off Linux it refuses with "This system has no
+preview sandbox, so no thumbnails or previews can be shown.", so no parser runs unconfined.
+The browser worker pool, its namespace setup, and the worker half of its wire protocol
+compile only on Linux; elsewhere `browser::run` refuses and the pool reports no worker
+support. Secret staging (`memfd`), document images (`openat2`), and pidfd waits have the
+same Linux-only split. `sandbox::tests::without_a_sandbox_every_native_parser_refuses` checks
+the refusal on macOS.
+
+Known rough edges until Phase 2 and 3:
+
+- Settings → Diagnostics will report Landlock as unavailable rather than naming macOS.
+- An archive listing shows the generic archive failure, not the sandbox message.
+- UnRAR takes a wide-string archive path off Linux; the helper converts it, untested until
+  a macOS sandbox runs the helper.
+
 ### Tests that fail on macOS
 
 Scoped runs of the crates that compile (`strata-core`, `strata-test-support`, and
@@ -100,8 +131,12 @@ Scoped runs of the crates that compile (`strata-core`, `strata-test-support`, an
 | `trusted_command::tests::trusted_command_resolution_…` | No command resolves under the macOS temporary folder, likely `/var` → `/private/var` meeting the trust-root and ownership checks | 1 |
 | `transfer::wayland::…` (2 tests) | Need `libwayland-client` | 1 (scope to Linux) |
 | `glib_bridge::tests::…` | Counts threads through `/proc/self/task` | 1 (scope to Linux or count another way) |
+| `services::preview::tests::byte_sniffing_…` | A PNG named `photo.txt` sniffs as unsupported, not image: content types are UTIs | 2 (content types) |
 
-The stall watchdog's tests decode `/proc` samples and are scoped to Linux.
+The stall watchdog's tests decode `/proc` samples and are scoped to Linux. In
+`strata-preview`, the tests that start real renderers, drive the worker pool, open document
+images, build a password's bubblewrap command, or decode through FFmpeg under `prlimit` are
+scoped to Linux too; 60 of its 61 remaining tests pass on macOS.
 
 ### Open decisions for the owner
 
