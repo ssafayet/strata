@@ -12,9 +12,9 @@ Work lands on the `feat/macos-port` branch, behind `cfg(target_os = "macos")` or
 - [ ] **Phase 0: Feasibility spike.** Find out what breaks, and whether Rune and GLib hold up
   on macOS. See [Phase 0 findings](#phase-0-findings).
 - [ ] **Phase 1: Compile and launch.** Done so far: the core, platform, and Rune crates
-  compile, the preview sandbox fails closed, and `strata-fs` compiles and passes clippy
-  through its `sys` layer ([design](#design-file-operations-on-macos)). Next: catalogue
-  `strata-desktop` and `strata-app`.
+  compile, the preview sandbox fails closed, `strata-fs` works through its `sys` layer
+  ([design](#design-file-operations-on-macos)), and the whole workspace passes clippy and
+  links a `strata` binary on macOS. Next: launch it and fix what breaks at runtime.
   Exit criteria: the workspace type-checks on `aarch64-apple-darwin`.
   The preview sandbox fails closed off Linux. Stub adapters report "unsupported". `strata ~/`
   opens a window that browses, copies, moves, and renames local files. CI checks the macOS
@@ -144,9 +144,10 @@ Measured on macOS 26 (Apple silicon) with Rust 1.99.1 and Homebrew GLib 2.90, at
   budget. Interactive input is still to be checked by hand.
 - [x] Clear the preview sandbox layer (Phase 1's first change) and catalogue `strata-fs`.
 - [x] Make `strata-fs` compile on macOS (Phase 1's second change).
-- [ ] Catalogue `strata-desktop` and `strata-app`, which wait on `strata-fs`.
-- [ ] Go or no-go. So far every finding points to go: the blockers are the expected Linux
-  adapters, not Rune or GLib.
+- [x] Catalogue `strata-desktop` and `strata-app`: 9 errors in all, each a Linux-only
+  feature (desktop entries, pidfds, the Unix-socket plugin connect, QA's `memfd`).
+- [x] Go or no-go: **go.** Rune, GLib, and the Metal backend hold up; every blocker was a
+  Linux interface with a clear macOS answer or a fail-closed refusal.
 
 ### What compiles
 
@@ -158,7 +159,7 @@ Measured on macOS 26 (Apple silicon) with Rust 1.99.1 and Homebrew GLib 2.90, at
 | `strata-core`, `strata-platform`, `strata-test-support` | Compile after five fixes for Linux-only calls (`gettid`, `pipe2`, `memfd_create`, `O_TMPFILE`) |
 | `strata-preview` | Compiles. The sandbox fails closed off Linux (see [Preview sandbox off Linux](#preview-sandbox-off-linux)) |
 | `strata-fs` | Compiles with its tests and passes clippy, through the `sys` layer |
-| `strata-desktop`, `strata-app` | Not checked yet |
+| `strata-desktop`, `strata-app` | Compile after gating Linux-only features (see below); the `strata` binary links |
 
 Of the ~816 non-test source files in the three unreached crates, about 96 use Linux-only
 interfaces. They cluster in GVfs locations, udev, mountinfo and `/run/media` volumes,
@@ -222,11 +223,27 @@ Scoped runs of the crates that compile (`strata-core`, `strata-test-support`, an
 | `transfer::wayland::…` (2 tests) | Need `libwayland-client` | 1 (scope to Linux) |
 | `glib_bridge::tests::…` | Counts threads through `/proc/self/task` | 1 (scope to Linux or count another way) |
 | `services::preview::tests::byte_sniffing_…` | A PNG named `photo.txt` sniffs as unsupported, not image: content types are UTIs | 2 (content types) |
+| `update_install::review_tests::staged_elf_can_execute_and_replace_the_install` | Stages a Linux ELF binary | 4 (updater) |
 
 The stall watchdog's tests decode `/proc` samples and are scoped to Linux. In
 `strata-preview`, the tests that start real renderers, drive the worker pool, open document
 images, build a password's bubblewrap command, or decode through FFmpeg under `prlimit` are
 scoped to Linux too; 60 of its 61 remaining tests pass on macOS.
+
+### `strata-desktop` and `strata-app` on macOS
+
+Nine errors, all Linux-only features, each gated so Linux is unchanged:
+
+| Feature | On macOS |
+| --- | --- |
+| Restoring Nautilus as the folder handler | No freedesktop file manager to restore |
+| Stopping old instances after an update (`/proc`, pidfds) | Skipped; Phase 4's updater replaces the `.app` |
+| `StartupNotify` from a desktop entry | Not set |
+| Plugins' `unix_http` | Refused with `Unsupported`: its safety rests on connecting through `/proc/self/fd` to a pinned socket, which macOS cannot do |
+| QA session buffers (`memfd`), QA runner pidfds | QA runs only in the Linux container |
+
+Linking needs Homebrew's `libxkbcommon` for the `xkb-keys` key-name lookup. Phase 4
+decides whether the `.app` bundles it.
 
 ### `strata-fs` tests on macOS
 
