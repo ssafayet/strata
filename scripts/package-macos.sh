@@ -102,6 +102,16 @@ sed -e "s/@VERSION@/$version/g" -e "s/@MINIMUM_SYSTEM@/$minimum/g" \
   packaging/macos/Info.plist.in > "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 
+echo "==> Translating the privacy prompts"
+# Strata's locales, as the .lproj folder macOS looks for each in.
+for pair in en:en pl:pl fr:fr hu:hu de:de es:es ja:ja pt-BR:pt-BR ko:ko vi:vi it:it tr:tr \
+  ru:ru sv:sv zh-CN:zh-Hans zh-TW:zh-Hant; do
+  locale="${pair%%:*}"
+  folder="$app/Contents/Resources/${pair#*:}.lproj"
+  mkdir -p "$folder"
+  plutil -extract "$locale" xml1 -o "$folder/InfoPlist.strings" packaging/macos/InfoPlist.json
+done
+
 echo "==> Drawing the icon"
 iconset="$(mktemp -d)/Strata.iconset"
 mkdir -p "$iconset"

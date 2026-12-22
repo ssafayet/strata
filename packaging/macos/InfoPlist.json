@@ -1,0 +1,114 @@
+{
+  "en": {
+    "NSDesktopFolderUsageDescription": "Strata shows and manages the files on your Desktop.",
+    "NSDocumentsFolderUsageDescription": "Strata shows and manages the files in your Documents folder.",
+    "NSDownloadsFolderUsageDescription": "Strata shows and manages the files in your Downloads folder.",
+    "NSRemovableVolumesUsageDescription": "Strata shows and manages the files on removable drives.",
+    "NSNetworkVolumesUsageDescription": "Strata shows and manages the files on network volumes."
+  },
+  "pl": {
+    "NSDesktopFolderUsageDescription": "Strata wyświetla pliki na Twoim pulpicie i nimi zarządza.",
+    "NSDocumentsFolderUsageDescription": "Strata wyświetla pliki w Twoim folderze Dokumenty i nimi zarządza.",
+    "NSDownloadsFolderUsageDescription": "Strata wyświetla pliki w Twoim folderze Pobrane i nimi zarządza.",
+    "NSRemovableVolumesUsageDescription": "Strata wyświetla pliki na dyskach wymiennych i nimi zarządza.",
+    "NSNetworkVolumesUsageDescription": "Strata wyświetla pliki na woluminach sieciowych i nimi zarządza."
+  },
+  "fr": {
+    "NSDesktopFolderUsageDescription": "Strata affiche et gère les fichiers de votre bureau.",
+    "NSDocumentsFolderUsageDescription": "Strata affiche et gère les fichiers de votre dossier Documents.",
+    "NSDownloadsFolderUsageDescription": "Strata affiche et gère les fichiers de votre dossier Téléchargements.",
+    "NSRemovableVolumesUsageDescription": "Strata affiche et gère les fichiers des disques amovibles.",
+    "NSNetworkVolumesUsageDescription": "Strata affiche et gère les fichiers des volumes réseau."
+  },
+  "hu": {
+    "NSDesktopFolderUsageDescription": "A Strata megjeleníti és kezeli az asztalán lévő fájlokat.",
+    "NSDocumentsFolderUsageDescription": "A Strata megjeleníti és kezeli a Dokumentumok mappájában lévő fájlokat.",
+    "NSDownloadsFolderUsageDescription": "A Strata megjeleníti és kezeli a Letöltések mappájában lévő fájlokat.",
+    "NSRemovableVolumesUsageDescription": "A Strata megjeleníti és kezeli a cserélhető meghajtókon lévő fájlokat.",
+    "NSNetworkVolumesUsageDescription": "A Strata megjeleníti és kezeli a hálózati köteteken lévő fájlokat."
+  },
+  "de": {
+    "NSDesktopFolderUsageDescription": "Strata zeigt und verwaltet die Dateien auf Ihrem Schreibtisch.",
+    "NSDocumentsFolderUsageDescription": "Strata zeigt und verwaltet die Dateien in Ihrem Ordner „Dokumente“.",
+    "NSDownloadsFolderUsageDescription": "Strata zeigt und verwaltet die Dateien in Ihrem Ordner „Downloads“.",
+    "NSRemovableVolumesUsageDescription": "Strata zeigt und verwaltet die Dateien auf Wechseldatenträgern.",
+    "NSNetworkVolumesUsageDescription": "Strata zeigt und verwaltet die Dateien auf Netzwerkvolumes."
+  },
+  "es": {
+    "NSDesktopFolderUsageDescription": "Strata muestra y gestiona los archivos de tu escritorio.",
+    "NSDocumentsFolderUsageDescription": "Strata muestra y gestiona los archivos de tu carpeta Documentos.",
+    "NSDownloadsFolderUsageDescription": "Strata muestra y gestiona los archivos de tu carpeta Descargas.",
+    "NSRemovableVolumesUsageDescription": "Strata muestra y gestiona los archivos de las unidades extraíbles.",
+    "NSNetworkVolumesUsageDescription": "Strata muestra y gestiona los archivos de los volúmenes de red."
+  },
+  "ja": {
+    "NSDesktopFolderUsageDescription": "Strata はデスクトップ上のファイルを表示・管理します。",
+    "NSDocumentsFolderUsageDescription": "Strata は「書類」フォルダ内のファイルを表示・管理します。",
+    "NSDownloadsFolderUsageDescription": "Strata は「ダウンロード」フォルダ内のファイルを表示・管理します。",
+    "NSRemovableVolumesUsageDescription": "Strata はリムーバブルドライブ上のファイルを表示・管理します。",
+    "NSNetworkVolumesUsageDescription": "Strata はネットワークボリューム上のファイルを表示・管理します。"
+  },
+  "pt-BR": {
+    "NSDesktopFolderUsageDescription": "O Strata mostra e gerencia os arquivos da sua Mesa.",
+    "NSDocumentsFolderUsageDescription": "O Strata mostra e gerencia os arquivos da sua pasta Documentos.",
+    "NSDownloadsFolderUsageDescription": "O Strata mostra e gerencia os arquivos da sua pasta Downloads.",
+    "NSRemovableVolumesUsageDescription": "O Strata mostra e gerencia os arquivos das unidades removíveis.",
+    "NSNetworkVolumesUsageDescription": "O Strata mostra e gerencia os arquivos dos volumes de rede."
+  },
+  "ko": {
+    "NSDesktopFolderUsageDescription": "Strata는 데스크탑에 있는 파일을 보여주고 관리합니다.",
+    "NSDocumentsFolderUsageDescription": "Strata는 문서 폴더에 있는 파일을 보여주고 관리합니다.",
+    "NSDownloadsFolderUsageDescription": "Strata는 다운로드 폴더에 있는 파일을 보여주고 관리합니다.",
+    "NSRemovableVolumesUsageDescription": "Strata는 이동식 드라이브에 있는 파일을 보여주고 관리합니다.",
+    "NSNetworkVolumesUsageDescription": "Strata는 네트워크 볼륨에 있는 파일을 보여주고 관리합니다."
+  },
+  "vi": {
+    "NSDesktopFolderUsageDescription": "Strata hiển thị và quản lý các tệp trên màn hình nền của bạn.",
+    "NSDocumentsFolderUsageDescription": "Strata hiển thị và quản lý các tệp trong thư mục Tài liệu của bạn.",
+    "NSDownloadsFolderUsageDescription": "Strata hiển thị và quản lý các tệp trong thư mục Tải về của bạn.",
+    "NSRemovableVolumesUsageDescription": "Strata hiển thị và quản lý các tệp trên ổ đĩa di động.",
+    "NSNetworkVolumesUsageDescription": "Strata hiển thị và quản lý các tệp trên ổ đĩa mạng."
+  },
+  "it": {
+    "NSDesktopFolderUsageDescription": "Strata mostra e gestisce i file sulla tua scrivania.",
+    "NSDocumentsFolderUsageDescription": "Strata mostra e gestisce i file nella tua cartella Documenti.",
+    "NSDownloadsFolderUsageDescription": "Strata mostra e gestisce i file nella tua cartella Download.",
+    "NSRemovableVolumesUsageDescription": "Strata mostra e gestisce i file sulle unità rimovibili.",
+    "NSNetworkVolumesUsageDescription": "Strata mostra e gestisce i file sui volumi di rete."
+  },
+  "tr": {
+    "NSDesktopFolderUsageDescription": "Strata, masaüstünüzdeki dosyaları gösterir ve yönetir.",
+    "NSDocumentsFolderUsageDescription": "Strata, Belgeler klasörünüzdeki dosyaları gösterir ve yönetir.",
+    "NSDownloadsFolderUsageDescription": "Strata, İndirilenler klasörünüzdeki dosyaları gösterir ve yönetir.",
+    "NSRemovableVolumesUsageDescription": "Strata, çıkarılabilir sürücülerdeki dosyaları gösterir ve yönetir.",
+    "NSNetworkVolumesUsageDescription": "Strata, ağ birimlerindeki dosyaları gösterir ve yönetir."
+  },
+  "ru": {
+    "NSDesktopFolderUsageDescription": "Strata показывает файлы на рабочем столе и управляет ими.",
+    "NSDocumentsFolderUsageDescription": "Strata показывает файлы в папке «Документы» и управляет ими.",
+    "NSDownloadsFolderUsageDescription": "Strata показывает файлы в папке «Загрузки» и управляет ими.",
+    "NSRemovableVolumesUsageDescription": "Strata показывает файлы на съемных дисках и управляет ими.",
+    "NSNetworkVolumesUsageDescription": "Strata показывает файлы на сетевых томах и управляет ими."
+  },
+  "sv": {
+    "NSDesktopFolderUsageDescription": "Strata visar och hanterar filerna på ditt skrivbord.",
+    "NSDocumentsFolderUsageDescription": "Strata visar och hanterar filerna i din Dokument-mapp.",
+    "NSDownloadsFolderUsageDescription": "Strata visar och hanterar filerna i din Hämtade filer-mapp.",
+    "NSRemovableVolumesUsageDescription": "Strata visar och hanterar filerna på flyttbara enheter.",
+    "NSNetworkVolumesUsageDescription": "Strata visar och hanterar filerna på nätverksvolymer."
+  },
+  "zh-CN": {
+    "NSDesktopFolderUsageDescription": "Strata 会显示并管理你桌面上的文件。",
+    "NSDocumentsFolderUsageDescription": "Strata 会显示并管理你“文稿”文件夹中的文件。",
+    "NSDownloadsFolderUsageDescription": "Strata 会显示并管理你“下载”文件夹中的文件。",
+    "NSRemovableVolumesUsageDescription": "Strata 会显示并管理可移除驱动器上的文件。",
+    "NSNetworkVolumesUsageDescription": "Strata 会显示并管理网络宗卷上的文件。"
+  },
+  "zh-TW": {
+    "NSDesktopFolderUsageDescription": "Strata 會顯示並管理你桌面上的檔案。",
+    "NSDocumentsFolderUsageDescription": "Strata 會顯示並管理你「文件」檔案夾中的檔案。",
+    "NSDownloadsFolderUsageDescription": "Strata 會顯示並管理你「下載項目」檔案夾中的檔案。",
+    "NSRemovableVolumesUsageDescription": "Strata 會顯示並管理可移除磁碟上的檔案。",
+    "NSNetworkVolumesUsageDescription": "Strata 會顯示並管理網路卷宗上的檔案。"
+  }
+}

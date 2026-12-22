@@ -22,11 +22,12 @@ Work lands on the `feat/macos-port` branch, behind `cfg(target_os = "macos")` or
   appearance, the Command keymap, the menu bar and window buttons, Terminal, Quick Look
   thumbnails, and privacy guidance, with every string in all 16 languages. Left for later:
   `clonefile` copies. See [Phases 1 and 2](#phases-1-and-2).
-- [ ] **Phase 3: Preview sandbox.** Done: still images, camera RAW, covers, and a PDF's first
-  page preview through Quick Look, outside Strata's process; text and Markdown preview as
-  on Linux. Left: archives, audio and video, 3D models, and every page of a PDF, which need
-  Strata's own parsers inside a Seatbelt or XPC sandbox with the Linux resource limits.
-  Until then they say Strata can't preview them on this system yet.
+- [x] **Phase 3: Preview sandbox.** Seatbelt confines Strata's own helpers as bubblewrap does
+  on Linux: archives, documents, spreadsheets, every page of a PDF, 3D models, routes, audio
+  and video, media details, RAR extraction, and plugin programs, with Linux's CPU, file-size,
+  and memory limits. Quick Look still draws image, camera RAW, PDF, and video thumbnails.
+  Pooled workers need Landlock, so each job gets its own sandbox. See
+  [macOS](preview-sandbox.md#macos) in the sandbox's documentation.
 - [ ] **Phase 4: Packaging.** Done: `scripts/package-macos.sh` builds `Strata.app` with its
   libraries inside, an icon, privacy prompts, and a DMG; it signs ad hoc, or with a
   Developer ID and the hardened runtime, and notarizes when given a notarytool profile. CI's
@@ -150,7 +151,13 @@ Unsupported on macOS, each with an existing fallback:
 | Window | Traffic lights over the header; the theme follows the system appearance |
 | Thumbnails, previews | Quick Look (`qlmanage -t`) for images, camera RAW, covers, and a PDF's first page, held from file operations like the sandbox's renders; `sips` reads an image's size |
 | Restore, undo trash | Strata records where each item it trashes came from (with the item's inode) under its data folder; Restore and undo read those records |
-| Terminal | With no terminal on `PATH` (an app started from the Dock has only the system's), folders and scripts open in Terminal |
+| Terminal | With no terminal on `PATH`, folders and scripts open in Terminal |
+| `PATH` | An app started from the Dock or Finder starts itself again with the login shell's `PATH` (`/etc/paths`, `/etc/paths.d`, Homebrew), so Homebrew's tools, terminals, and custom actions' programs are found |
+| Opening from Finder | Open With, a drop on the Dock icon, and `open -a Strata` open a folder, or show a file selected in its folder; `Info.plist` declares folders and volumes, and any item at no rank |
+| Busy volumes | An eject `diskutil` refuses names the program that holds the volume, as Linux does |
+| Extraction | Extracted files take the permissions the umask allows, read from a probe folder since macOS has no `/proc` |
+| Settings | Desktop Integration (portal, default file manager, udiskie) and Diagnostics' Linux-only rows are hidden; Diagnostics checks Seatbelt |
+| Go keys | `g n` and `g r` are offered only where GVfs gives Network and Recent |
 
 ### Left for later
 
@@ -163,12 +170,19 @@ Unsupported on macOS, each with an existing fallback:
   ⌥↑; Finder uses ⌘[, ⌘], and ⌘↑.
 - **Volumes.** Rows have no Properties, Format, or lock; disk images and network shares
   show only through `/Volumes`.
+- **Terminal apps.** iTerm2, Ghostty, WezTerm, and other terminals installed as apps are not
+  detected; ones on `PATH` (Homebrew's `kitty`, `wezterm`, `alacritty`) are. Ghostty's command
+  line cannot open a window on macOS.
+- **Network and Recent.** Typed `smb://` and `sftp://` addresses, network browsing, and Recent
+  need GVfs; macOS shares mounted in Finder show under `/Volumes`.
 
 ### Strings
 
-Every macOS string is in all 16 languages. Rune draws the app menu's own items (About,
-Hide, Quit) and the privacy prompts in `Info.plist` are English; errors from `open` and
-`diskutil` show the tools' own text.
+Every macOS string is in all 16 languages, including the menu bar items Rune adds (About,
+Hide, Quit, Services, Edit, Window), named through `rune::set_labels`. The privacy prompts
+are translated in `packaging/macos/InfoPlist.json`, which the package script writes into
+each language's `InfoPlist.strings`. Errors from `open`, and those `diskutil` gives without
+naming a program, show the tools' own text.
 
 ### Tests
 
@@ -268,21 +282,9 @@ decides whether macOS keeps them.
 
 ### Preview sandbox off Linux
 
-Bubblewrap is Strata's only confinement for native parsers. `sandbox::bubblewrap()` is now the
-one place every helper launch looks it up. Off Linux it refuses with "This system has no
-preview sandbox, so no thumbnails or previews can be shown.", so no parser runs unconfined.
-The browser worker pool, its namespace setup, and the worker half of its wire protocol
-compile only on Linux; elsewhere `browser::run` refuses and the pool reports no worker
-support. Secret staging (`memfd`), document images (`openat2`), and pidfd waits have the
-same Linux-only split. `sandbox::tests::without_a_sandbox_every_native_parser_refuses` checks
-the refusal on macOS.
-
-Known rough edges until Phase 2 and 3:
-
-- Settings → Diagnostics will report Landlock as unavailable rather than naming macOS.
-- An archive listing shows the generic archive failure, not the sandbox message.
-- UnRAR takes a wide-string archive path off Linux; the helper converts it, untested until
-  a macOS sandbox runs the helper.
+Phase 0 found bubblewrap was Strata's only confinement and refused every native parser off
+Linux. Phase 3 replaced that refusal with Seatbelt; see
+[macOS](preview-sandbox.md#macos).
 
 ### Tests that fail on macOS
 
