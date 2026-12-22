@@ -49,6 +49,7 @@ fn cmd(
         backend,
         devices,
     )
+    .expect("a Linux sandbox command")
 }
 
 #[cfg(target_os = "linux")]
