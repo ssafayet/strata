@@ -168,8 +168,9 @@ Unsupported on macOS, each with an existing fallback:
   engine would have to clone when it creates the stage.
 - **Finder's navigation keys.** Back, Forward, and Enclosing Folder keep Strata's ⌥←, ⌥→, and
   ⌥↑; Finder uses ⌘[, ⌘], and ⌘↑.
-- **Volumes.** Rows have no Properties, Format, or lock; disk images and network shares
-  show only through `/Volumes`.
+- **Volumes.** A local volume's Properties shows its device, filesystem, mount point, and
+  usage, with Set label and Eject; there is no Format (Disk Utility formats) or encrypted
+  volume lock, and disk images and network shares show only through `/Volumes`.
 - **Terminal apps.** iTerm2, Ghostty, WezTerm, and other terminals installed as apps are not
   detected; ones on `PATH` (Homebrew's `kitty`, `wezterm`, `alacritty`) are. Ghostty's command
   line cannot open a window on macOS.

@@ -132,7 +132,7 @@ fn disk_rows(local_only: bool) -> Vec<(DevicePlacement, Seen)> {
                 lock: None,
                 can_mount: false,
                 can_format: false,
-                has_properties: false,
+                has_properties: !network,
                 network,
                 can_disconnect: false,
                 system_mount: false,

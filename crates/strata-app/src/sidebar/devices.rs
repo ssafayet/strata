@@ -691,8 +691,20 @@ fn drive_target_for(seen: &Seen) -> Option<crate::drive_dialogs::DriveTarget> {
         Source::Volume(volume) => Some(DriveTarget::from_volume(volume, seen.label_id.clone())),
         Source::Mount(mount) => Some(DriveTarget::from_mount(mount, seen.label_id.clone())),
         Source::PasswordDrive(_) => None,
+        // Its filesystem and usage come from the mount, as lsblk does not run on macOS.
         #[cfg(target_os = "macos")]
-        Source::Disk(_) => None,
+        Source::Disk(point) => Some(DriveTarget {
+            name: seen.name.clone(),
+            label_id: seen.label_id.clone(),
+            block_device: seen
+                .ids
+                .unix_device
+                .as_deref()
+                .map(std::path::PathBuf::from),
+            mount_root: Some(gio::File::for_path(point)),
+            eligible_format: false,
+            volume: None,
+        }),
         #[cfg(test)]
         Source::Synthetic | Source::SyntheticObserved { .. } => {
             let mount_root = seen
