@@ -157,7 +157,8 @@ Unsupported on macOS, each with an existing fallback:
 | Busy volumes | An eject `diskutil` refuses names the program that holds the volume, as Linux does |
 | Extraction | Extracted files take the permissions the umask allows, read from a probe folder since macOS has no `/proc` |
 | Settings | Desktop Integration (portal, default file manager, udiskie) and Diagnostics' Linux-only rows are hidden; Diagnostics checks Seatbelt |
-| Go keys | `g n` and `g r` are offered only where GVfs gives Network and Recent |
+| Recent | Spotlight's files used in the last 30 days in the home folder, newest first, as Finder's Recents; Spotlight keeps no entry to remove, so Remove from Recent is not offered |
+| Go keys | `g n` is offered only where GVfs browses the network |
 
 ### Left for later
 
@@ -177,7 +178,7 @@ Unsupported on macOS, each with an existing fallback:
 - **Network and Recent.** A typed or Connect to Server `smb://`, `afp://`, or `nfs://` address
   mounts under `/Volumes` as Finder mounts it (`mount volume`, with macOS's password dialog
   and Keychain), and Strata opens the folder it names there; not yet tried against a real
-  server. `sftp://`, `ftp://`, WebDAV, network browsing, and Recent need GVfs.
+  server. `sftp://`, `ftp://`, WebDAV, and network browsing need GVfs.
 
 ### Strings
 

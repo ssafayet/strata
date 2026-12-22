@@ -260,11 +260,13 @@ impl RecentAvailability {
     }
 }
 
+/// Whether Recent has a source: Spotlight on macOS, GVfs's `recent:///` elsewhere.
 pub(crate) fn recent_backend_supported() -> bool {
-    gio::Vfs::default()
-        .supported_uri_schemes()
-        .iter()
-        .any(|scheme| scheme.as_str().eq_ignore_ascii_case("recent"))
+    cfg!(target_os = "macos")
+        || gio::Vfs::default()
+            .supported_uri_schemes()
+            .iter()
+            .any(|scheme| scheme.as_str().eq_ignore_ascii_case("recent"))
 }
 
 pub(super) fn resolve_place_order(persisted: &[String]) -> Vec<&'static str> {

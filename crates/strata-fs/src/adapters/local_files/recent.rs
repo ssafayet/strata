@@ -3,6 +3,9 @@
 
 use super::*;
 
+#[cfg(target_os = "macos")]
+mod spotlight;
+
 pub(super) enum RecentEntryResolution {
     Entry(Box<FileEntry>),
     Stale,
@@ -88,17 +91,23 @@ pub(super) fn enumerate_recent(
     emit: Rc<dyn Fn(DirectoryEvent)>,
     started: Instant,
 ) -> LoadHandle {
-    let source = Box::new(GioRecentEnumerationSource::new(gio_file_for_location(
-        &request.location,
-    )));
+    #[cfg(target_os = "macos")]
+    let source: Box<dyn RecentEnumerationSource> =
+        Box::<spotlight::SpotlightRecentSource>::default();
+    #[cfg(not(target_os = "macos"))]
+    let source: Box<dyn RecentEnumerationSource> = Box::new(GioRecentEnumerationSource::new(
+        gio_file_for_location(&request.location),
+    ));
     enumerate_recent_with_source(request, emit, started, source)
 }
 
+#[cfg(not(target_os = "macos"))]
 pub(super) struct GioRecentEnumerationSource {
     directory: gio::File,
     enumerator: Rc<RefCell<Option<gio::FileEnumerator>>>,
 }
 
+#[cfg(not(target_os = "macos"))]
 impl GioRecentEnumerationSource {
     fn new(directory: gio::File) -> Self {
         Self {
@@ -318,6 +327,7 @@ pub fn recent_remove_entries(state: &RecentRemovalState, uris: impl IntoIterator
     recent_remove_entries_with_backend(state, &backend, uris);
 }
 
+#[cfg(not(target_os = "macos"))]
 impl RecentEnumerationSource for GioRecentEnumerationSource {
     fn open(&self, deadline: Instant) -> RecentEnumerationFuture<Result<(), RecentSourceError>> {
         let directory = self.directory.clone();
@@ -396,6 +406,12 @@ impl RecentEnumerationSource for GioRecentEnumerationSource {
 impl RecentRemovalBackend for GioRecentRemovalBackend {
     fn delete(&self, uri: &str) -> RecentEnumerationFuture<Result<(), String>> {
         let file = gio::File::for_uri(uri);
+        // Only a registry handle goes; never the file a handle names.
+        if !file.has_uri_scheme("recent") {
+            return Box::pin(std::future::ready(Err(
+                "Not an entry of the recent files registry".to_owned(),
+            )));
+        }
         Box::pin(async move {
             file.delete_future(glib::Priority::DEFAULT)
                 .await

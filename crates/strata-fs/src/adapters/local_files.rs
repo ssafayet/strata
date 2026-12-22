@@ -66,6 +66,7 @@ use stamps::*;
 
 const LIST_ATTRIBUTES: &str = "standard::display-name,standard::name,standard::type,standard::is-hidden,standard::is-symlink,standard::target-uri,access::can-trash,access::can-delete";
 const FULL_ATTRIBUTES: &str = "standard::display-name,standard::name,standard::type,standard::is-hidden,standard::is-symlink,standard::size,standard::target-uri,time::created,time::modified,unix::mode,access::can-trash,access::can-delete";
+#[cfg(not(target_os = "macos"))]
 const RECENT_ATTRIBUTES: &str = "standard::display-name,standard::name,standard::type,standard::is-hidden,standard::target-uri,recent::modified";
 const METADATA_ATTRIBUTES: &str = "standard::type,standard::size,time::created,time::modified,time::modified-nsec,time::changed,time::changed-nsec,unix::mode";
 const STAMP_ATTRIBUTES: &str =
@@ -73,6 +74,9 @@ const STAMP_ATTRIBUTES: &str =
 
 #[derive(Default)]
 pub struct LocalFileSource;
+
+/// Recent comes from Spotlight on macOS, which has no GVfs `recent:///` for GIO to check.
+const SPOTLIGHT_RECENT: bool = cfg!(target_os = "macos");
 
 fn uri_validation_result(
     location: &Location,
@@ -466,6 +470,9 @@ impl FileSource for LocalFileSource {
                 .map(|_| ())
                 .map_err(LocationValidationError::from);
         }
+        if SPOTLIGHT_RECENT && location.is_recent_root() {
+            return Ok(());
+        }
 
         let file = gio::File::for_uri(
             location
@@ -492,6 +499,10 @@ impl FileSource for LocalFileSource {
                 emit(super::local_operations::probes::folder(&path).await);
             });
             return LoadHandle::new(move || task.abort());
+        }
+        if SPOTLIGHT_RECENT && location.is_recent_root() {
+            emit(Ok(()));
+            return LoadHandle::new(|| {});
         }
         let uri = location.uri_value().unwrap_or_default().to_owned();
         let task = glib::MainContext::default().spawn_local(async move {
