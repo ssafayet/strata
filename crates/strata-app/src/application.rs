@@ -134,7 +134,7 @@ pub(crate) fn openings_for_files(paths: &[std::path::PathBuf]) -> Vec<Opening> {
 }
 
 /// Queues `openings`, each for a window of its own.
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(target_os = "macos")]
 pub(crate) fn queue_openings(openings: impl IntoIterator<Item = Opening>) {
     queue_with(openings, None);
 }

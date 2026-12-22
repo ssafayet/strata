@@ -4,7 +4,8 @@
 //! and Unlock encrypted volumes (udiskie).
 
 // macOS has no portal, default file manager, or udiskie, so it shows no section to test.
-#[cfg(all(test, not(target_os = "macos")))]
+#[cfg(test)]
+#[cfg(not(target_os = "macos"))]
 mod tests;
 mod view;
 
