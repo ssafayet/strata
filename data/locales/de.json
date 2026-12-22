@@ -1967,5 +1967,19 @@
   "Show Sidebar": "Seitenleiste anzeigen",
   "Movies": "Filme",
   "Open Privacy Settings": "Datenschutzeinstellungen öffnen",
-  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS schützt diesen Ordner. Erlauben Sie den Zugriff unter „Festplattenvollzugriff“ und versuchen Sie es dann erneut."
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS schützt diesen Ordner. Erlauben Sie den Zugriff unter „Festplattenvollzugriff“ und versuchen Sie es dann erneut.",
+  "Window": "Fenster",
+  "Zoom": "Zoomen",
+  "Bring All to Front": "Alle nach vorne bringen",
+  "Start Dictation…": "Diktat starten …",
+  "Emoji & Symbols": "Emoji & Symbole",
+  "Spelling and Grammar": "Rechtschreibung und Grammatik",
+  "Check Spelling While Typing": "Rechtschreibung während der Eingabe prüfen",
+  "Substitutions": "Ersetzungen",
+  "Smart Quotes": "Intelligente Anführungszeichen",
+  "Smart Dashes": "Intelligente Gedankenstriche",
+  "Text Replacement": "Textersetzung",
+  "Services": "Dienste",
+  "Hide Others": "Andere ausblenden",
+  "Show All": "Alle einblenden"
 }

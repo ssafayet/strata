@@ -1967,5 +1967,19 @@
   "Show Sidebar": "Показать боковую панель",
   "Movies": "Фильмы",
   "Open Privacy Settings": "Открыть настройки конфиденциальности",
-  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS защищает эту папку. Разрешите доступ в разделе «Полный доступ к диску», затем повторите попытку."
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS защищает эту папку. Разрешите доступ в разделе «Полный доступ к диску», затем повторите попытку.",
+  "Window": "Окно",
+  "Zoom": "Изменить масштаб",
+  "Bring All to Front": "Все окна — на передний план",
+  "Start Dictation…": "Начать диктовку…",
+  "Emoji & Symbols": "Эмодзи и символы",
+  "Spelling and Grammar": "Правописание и грамматика",
+  "Check Spelling While Typing": "Проверять правописание при вводе",
+  "Substitutions": "Замены",
+  "Smart Quotes": "Смарт-кавычки",
+  "Smart Dashes": "Смарт-тире",
+  "Text Replacement": "Замена текста",
+  "Services": "Службы",
+  "Hide Others": "Скрыть остальные",
+  "Show All": "Показать все"
 }

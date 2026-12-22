@@ -1967,5 +1967,19 @@
   "Show Sidebar": "顯示側邊欄",
   "Movies": "影片",
   "Open Privacy Settings": "打開隱私權設定",
-  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS 會保護此資料夾。請在「完整磁碟取用權限」中允許取用，然後再試。"
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS 會保護此資料夾。請在「完整磁碟取用權限」中允許取用，然後再試。",
+  "Window": "視窗",
+  "Zoom": "縮放",
+  "Bring All to Front": "將全部移至最前",
+  "Start Dictation…": "開始聽寫…",
+  "Emoji & Symbols": "表情符號與符號",
+  "Spelling and Grammar": "拼字與文法",
+  "Check Spelling While Typing": "輸入時檢查拼字",
+  "Substitutions": "替代",
+  "Smart Quotes": "智慧型引號",
+  "Smart Dashes": "智慧型破折號",
+  "Text Replacement": "文字替代",
+  "Services": "服務",
+  "Hide Others": "隱藏其他",
+  "Show All": "顯示全部"
 }

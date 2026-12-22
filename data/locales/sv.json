@@ -1967,5 +1967,19 @@
   "Show Sidebar": "Visa sidopanel",
   "Movies": "Filmer",
   "Open Privacy Settings": "Öppna integritetsinställningar",
-  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS skyddar den här mappen. Tillåt åtkomst under ”Full skivåtkomst” och försök igen."
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS skyddar den här mappen. Tillåt åtkomst under ”Full skivåtkomst” och försök igen.",
+  "Window": "Fönster",
+  "Zoom": "Zooma",
+  "Bring All to Front": "Lägg alla överst",
+  "Start Dictation…": "Starta diktering…",
+  "Emoji & Symbols": "Emoji och symboler",
+  "Spelling and Grammar": "Stavning och grammatik",
+  "Check Spelling While Typing": "Kontrollera stavning medan du skriver",
+  "Substitutions": "Ersättningar",
+  "Smart Quotes": "Smarta citattecken",
+  "Smart Dashes": "Smarta tankstreck",
+  "Text Replacement": "Textersättning",
+  "Services": "Tjänster",
+  "Hide Others": "Göm övriga",
+  "Show All": "Visa alla"
 }

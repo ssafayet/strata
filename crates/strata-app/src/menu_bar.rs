@@ -8,7 +8,7 @@
 //! key, shown in the menu; the window's own key handling sees that key first (`keys_first`), so
 //! a key the user rebinds runs the rebound command, and the menu item still runs when picked.
 
-use rune::{MenuItem, Shortcut, Tx};
+use rune::{Label, MenuItem, Shortcut, Tx};
 use strata_core::{i18n::tr, model::Location};
 
 use crate::{
@@ -67,8 +67,9 @@ pub(crate) const ENTRIES: &[Entry] = &[
     entry(VIEW, "refresh", "Refresh", None),
 ];
 
-/// Adds Strata's items to the menu bar.
+/// Adds Strata's items to the menu bar, and names AppKit's in Strata's language.
 pub(crate) fn install(app: rune::App<App>) -> rune::App<App> {
+    rune::set_labels(standard_name);
     let app = ENTRIES
         .iter()
         .fold(app, |app, entry| app.menu_item(item(entry)));
@@ -92,6 +93,41 @@ fn item(entry: &'static Entry) -> MenuItem<App> {
         item = item.key_equivalent(key).keys_first();
     }
     item
+}
+
+/// The name in Strata's language of an item or menu Rune adds: AppKit's application, Edit, and
+/// Window menus, and a text field's menu. `None` keeps Rune's English, and Strata's own menus,
+/// named already.
+pub(crate) fn standard_name(label: Label<'_>) -> Option<String> {
+    let plain = match label {
+        Label::About(app) => return Some(rust_i18n::t!("About %{app}", app = app).into_owned()),
+        Label::Hide(app) => return Some(rust_i18n::t!("Hide %{app}", app = app).into_owned()),
+        Label::Quit(app) => return Some(rust_i18n::t!("Quit %{app}", app = app).into_owned()),
+        Label::Menu(name @ ("Edit" | "Window")) => name,
+        Label::Services => "Services",
+        Label::HideOthers => "Hide Others",
+        Label::ShowAll => "Show All",
+        Label::Undo => "Undo",
+        Label::Redo => "Redo",
+        Label::Cut => "Cut",
+        Label::Copy => "Copy",
+        Label::Paste => "Paste",
+        Label::SelectAll => "Select All",
+        Label::StartDictation => "Start Dictation…",
+        Label::EmojiAndSymbols => "Emoji & Symbols",
+        Label::SpellingAndGrammar => "Spelling and Grammar",
+        Label::CheckSpellingWhileTyping => "Check Spelling While Typing",
+        Label::Substitutions => "Substitutions",
+        Label::SmartQuotes => "Smart Quotes",
+        Label::SmartDashes => "Smart Dashes",
+        Label::TextReplacement => "Text Replacement",
+        Label::Minimize => "Minimize",
+        Label::Zoom => "Zoom",
+        Label::Close => "Close",
+        Label::BringAllToFront => "Bring All to Front",
+        _ => return None,
+    };
+    Some(tr(plain))
 }
 
 fn go_to_trash(app: &mut App, tx: &mut Tx) {

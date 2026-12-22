@@ -1967,5 +1967,19 @@
   "Show Sidebar": "Oldalsáv megjelenítése",
   "Movies": "Filmek",
   "Open Privacy Settings": "Adatvédelmi beállítások megnyitása",
-  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "A macOS védi ezt a mappát. Engedélyezze a hozzáférést a „Teljes lemezhozzáférés” résznél, majd próbálja újra."
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "A macOS védi ezt a mappát. Engedélyezze a hozzáférést a „Teljes lemezhozzáférés” résznél, majd próbálja újra.",
+  "Window": "Ablak",
+  "Zoom": "Nagyítás",
+  "Bring All to Front": "Az összes előtérbe hozása",
+  "Start Dictation…": "Diktálás indítása…",
+  "Emoji & Symbols": "Emojik és szimbólumok",
+  "Spelling and Grammar": "Helyesírás és nyelvtan",
+  "Check Spelling While Typing": "Helyesírás ellenőrzése gépelés közben",
+  "Substitutions": "Helyettesítések",
+  "Smart Quotes": "Intelligens idézőjelek",
+  "Smart Dashes": "Intelligens gondolatjelek",
+  "Text Replacement": "Szöveghelyettesítés",
+  "Services": "Szolgáltatások",
+  "Hide Others": "Többi elrejtése",
+  "Show All": "Összes megjelenítése"
 }

@@ -1233,5 +1233,8 @@
   "%{count} table(s)": "Tabeller: %{count}",
   "%{name} (view)": "%{name} (vy)",
   "Rows %{first}–%{last}": "Rader %{first}–%{last}",
-  "%{size} B page": "Sidstorlek %{size} B"
+  "%{size} B page": "Sidstorlek %{size} B",
+  "About %{app}": "Om %{app}",
+  "Hide %{app}": "Göm %{app}",
+  "Quit %{app}": "Avsluta %{app}"
 }

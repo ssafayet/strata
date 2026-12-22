@@ -1967,5 +1967,19 @@
   "Show Sidebar": "Show Sidebar",
   "Movies": "Movies",
   "Open Privacy Settings": "Open Privacy Settings",
-  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS keeps this folder private. Allow access under Full Disk Access, then retry."
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS keeps this folder private. Allow access under Full Disk Access, then retry.",
+  "Window": "Window",
+  "Zoom": "Zoom",
+  "Bring All to Front": "Bring All to Front",
+  "Start Dictation…": "Start Dictation…",
+  "Emoji & Symbols": "Emoji & Symbols",
+  "Spelling and Grammar": "Spelling and Grammar",
+  "Check Spelling While Typing": "Check Spelling While Typing",
+  "Substitutions": "Substitutions",
+  "Smart Quotes": "Smart Quotes",
+  "Smart Dashes": "Smart Dashes",
+  "Text Replacement": "Text Replacement",
+  "Services": "Services",
+  "Hide Others": "Hide Others",
+  "Show All": "Show All"
 }

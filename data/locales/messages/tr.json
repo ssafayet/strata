@@ -1233,5 +1233,8 @@
   "%{count} table(s)": "%{count} tablo",
   "%{name} (view)": "%{name} (görünüm)",
   "Rows %{first}–%{last}": "Satır %{first}–%{last}",
-  "%{size} B page": "%{size} B sayfa"
+  "%{size} B page": "%{size} B sayfa",
+  "About %{app}": "%{app} hakkında",
+  "Hide %{app}": "%{app} uygulamasını gizle",
+  "Quit %{app}": "%{app} uygulamasından çık"
 }

@@ -1967,5 +1967,19 @@
   "Show Sidebar": "显示侧边栏",
   "Movies": "影片",
   "Open Privacy Settings": "打开隐私设置",
-  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS 保护此文件夹。请在“完全磁盘访问权限”中允许访问，然后重试。"
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS 保护此文件夹。请在“完全磁盘访问权限”中允许访问，然后重试。",
+  "Window": "窗口",
+  "Zoom": "缩放",
+  "Bring All to Front": "前置全部窗口",
+  "Start Dictation…": "开始听写…",
+  "Emoji & Symbols": "表情与符号",
+  "Spelling and Grammar": "拼写和语法",
+  "Check Spelling While Typing": "键入时检查拼写",
+  "Substitutions": "替换",
+  "Smart Quotes": "智能引号",
+  "Smart Dashes": "智能破折号",
+  "Text Replacement": "文本替换",
+  "Services": "服务",
+  "Hide Others": "隐藏其他",
+  "Show All": "全部显示"
 }

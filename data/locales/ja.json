@@ -1967,5 +1967,19 @@
   "Show Sidebar": "サイドバーを表示",
   "Movies": "ムービー",
   "Open Privacy Settings": "プライバシー設定を開く",
-  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS はこのフォルダーを保護しています。「フルディスクアクセス」でアクセスを許可してから、もう一度お試しください。"
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS はこのフォルダーを保護しています。「フルディスクアクセス」でアクセスを許可してから、もう一度お試しください。",
+  "Window": "ウインドウ",
+  "Zoom": "拡大／縮小",
+  "Bring All to Front": "すべてを手前に移動",
+  "Start Dictation…": "音声入力を開始…",
+  "Emoji & Symbols": "絵文字と記号",
+  "Spelling and Grammar": "スペルと文法",
+  "Check Spelling While Typing": "入力中にスペルチェック",
+  "Substitutions": "自動置換",
+  "Smart Quotes": "スマート引用符",
+  "Smart Dashes": "スマートダッシュ",
+  "Text Replacement": "テキストの置き換え",
+  "Services": "サービス",
+  "Hide Others": "ほかを非表示",
+  "Show All": "すべてを表示"
 }

@@ -1233,5 +1233,8 @@
   "%{count} table(s)": "%{count} bảng",
   "%{name} (view)": "%{name} (khung nhìn)",
   "Rows %{first}–%{last}": "Hàng %{first}–%{last}",
-  "%{size} B page": "Cỡ trang %{size} B"
+  "%{size} B page": "Cỡ trang %{size} B",
+  "About %{app}": "Giới thiệu về %{app}",
+  "Hide %{app}": "Ẩn %{app}",
+  "Quit %{app}": "Thoát %{app}"
 }

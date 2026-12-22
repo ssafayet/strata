@@ -1233,5 +1233,8 @@
   "%{count} table(s)": "%{count} テーブル",
   "%{name} (view)": "%{name}（ビュー）",
   "Rows %{first}–%{last}": "%{first}～%{last} 行目",
-  "%{size} B page": "ページ %{size} B"
+  "%{size} B page": "ページ %{size} B",
+  "About %{app}": "%{app}について",
+  "Hide %{app}": "%{app}を非表示",
+  "Quit %{app}": "%{app}を終了"
 }

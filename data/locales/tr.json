@@ -1967,5 +1967,19 @@
   "Show Sidebar": "Kenar çubuğunu göster",
   "Movies": "Filmler",
   "Open Privacy Settings": "Gizlilik ayarlarını aç",
-  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS bu klasörü koruyor. “Tam Disk Erişimi” bölümünde erişime izin verin, ardından yeniden deneyin."
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS bu klasörü koruyor. “Tam Disk Erişimi” bölümünde erişime izin verin, ardından yeniden deneyin.",
+  "Window": "Pencere",
+  "Zoom": "Yakınlaştır/Uzaklaştır",
+  "Bring All to Front": "Tümünü öne getir",
+  "Start Dictation…": "Dikteyi başlat…",
+  "Emoji & Symbols": "Emoji ve simgeler",
+  "Spelling and Grammar": "Yazım ve dilbilgisi",
+  "Check Spelling While Typing": "Yazarken yazımı denetle",
+  "Substitutions": "Değiştirmeler",
+  "Smart Quotes": "Akıllı tırnak işaretleri",
+  "Smart Dashes": "Akıllı tireler",
+  "Text Replacement": "Metin değiştirme",
+  "Services": "Servisler",
+  "Hide Others": "Diğerlerini gizle",
+  "Show All": "Tümünü göster"
 }

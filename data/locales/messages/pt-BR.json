@@ -1233,5 +1233,8 @@
   "%{count} table(s)": "Tabelas: %{count}",
   "%{name} (view)": "%{name} (visão)",
   "Rows %{first}–%{last}": "Linhas %{first}–%{last}",
-  "%{size} B page": "Página de %{size} B"
+  "%{size} B page": "Página de %{size} B",
+  "About %{app}": "Sobre o %{app}",
+  "Hide %{app}": "Ocultar %{app}",
+  "Quit %{app}": "Encerrar %{app}"
 }

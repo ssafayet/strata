@@ -1233,5 +1233,8 @@
   "%{count} table(s)": "%{count} tábla",
   "%{name} (view)": "%{name} (nézet)",
   "Rows %{first}–%{last}": "%{first}–%{last}. sor",
-  "%{size} B page": "%{size} B méretű lap"
+  "%{size} B page": "%{size} B méretű lap",
+  "About %{app}": "%{app} névjegye",
+  "Hide %{app}": "%{app} elrejtése",
+  "Quit %{app}": "Kilépés: %{app}"
 }

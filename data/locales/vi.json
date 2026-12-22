@@ -1967,5 +1967,19 @@
   "Show Sidebar": "Hiển thị thanh bên",
   "Movies": "Phim",
   "Open Privacy Settings": "Mở cài đặt quyền riêng tư",
-  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS bảo vệ thư mục này. Hãy cho phép truy cập trong “Truy cập toàn bộ ổ đĩa” rồi thử lại."
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS bảo vệ thư mục này. Hãy cho phép truy cập trong “Truy cập toàn bộ ổ đĩa” rồi thử lại.",
+  "Window": "Cửa sổ",
+  "Zoom": "Thu/phóng",
+  "Bring All to Front": "Đưa tất cả ra trước",
+  "Start Dictation…": "Bắt đầu đọc chính tả…",
+  "Emoji & Symbols": "Biểu tượng cảm xúc & ký hiệu",
+  "Spelling and Grammar": "Chính tả và ngữ pháp",
+  "Check Spelling While Typing": "Kiểm tra chính tả khi nhập",
+  "Substitutions": "Thay thế",
+  "Smart Quotes": "Dấu ngoặc kép thông minh",
+  "Smart Dashes": "Gạch ngang thông minh",
+  "Text Replacement": "Thay thế văn bản",
+  "Services": "Dịch vụ",
+  "Hide Others": "Ẩn các ứng dụng khác",
+  "Show All": "Hiển thị tất cả"
 }

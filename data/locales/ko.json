@@ -1967,5 +1967,19 @@
   "Show Sidebar": "사이드바 보기",
   "Movies": "동영상",
   "Open Privacy Settings": "개인정보 보호 설정 열기",
-  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS가 이 폴더를 보호하고 있습니다. ‘전체 디스크 접근 권한’에서 접근을 허용한 후 다시 시도하세요."
+  "macOS keeps this folder private. Allow access under Full Disk Access, then retry.": "macOS가 이 폴더를 보호하고 있습니다. ‘전체 디스크 접근 권한’에서 접근을 허용한 후 다시 시도하세요.",
+  "Window": "윈도우",
+  "Zoom": "확대/축소",
+  "Bring All to Front": "모두 앞으로 가져오기",
+  "Start Dictation…": "받아쓰기 시작…",
+  "Emoji & Symbols": "이모티콘 및 기호",
+  "Spelling and Grammar": "철자 및 문법",
+  "Check Spelling While Typing": "입력하는 동안 철자 검사",
+  "Substitutions": "대치",
+  "Smart Quotes": "스마트 인용 부호",
+  "Smart Dashes": "스마트 대시",
+  "Text Replacement": "텍스트 대치",
+  "Services": "서비스",
+  "Hide Others": "기타 가리기",
+  "Show All": "모두 보기"
 }
