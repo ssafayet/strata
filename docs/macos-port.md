@@ -173,8 +173,10 @@ Unsupported on macOS, each with an existing fallback:
 - **Terminal apps.** iTerm2, Ghostty, WezTerm, and other terminals installed as apps are not
   detected; ones on `PATH` (Homebrew's `kitty`, `wezterm`, `alacritty`) are. Ghostty's command
   line cannot open a window on macOS.
-- **Network and Recent.** Typed `smb://` and `sftp://` addresses, network browsing, and Recent
-  need GVfs; macOS shares mounted in Finder show under `/Volumes`.
+- **Network and Recent.** A typed or Connect to Server `smb://`, `afp://`, or `nfs://` address
+  mounts under `/Volumes` as Finder mounts it (`mount volume`, with macOS's password dialog
+  and Keychain), and Strata opens the folder it names there; not yet tried against a real
+  server. `sftp://`, `ftp://`, WebDAV, network browsing, and Recent need GVfs.
 
 ### Strings
 

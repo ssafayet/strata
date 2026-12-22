@@ -79,7 +79,7 @@ fn uri_validation_result(
     result: Result<gio::FileInfo, glib::Error>,
 ) -> Result<(), LocationValidationError> {
     let info = result.map_err(|error| {
-        if error.matches(gio::IOErrorEnum::NotMounted) {
+        if error.matches(gio::IOErrorEnum::NotMounted) || mounted_by_the_system(location, &error) {
             LocationValidationError::NotMounted(location.clone())
         } else if location.is_administrator() && error.matches(gio::IOErrorEnum::PermissionDenied) {
             LocationValidationError::NotAuthorized
@@ -97,6 +97,17 @@ fn uri_validation_result(
         gio::FileType::Directory => Ok(()),
         gio::FileType::Mountable => Err(LocationValidationError::Mountable(location.clone())),
         _ => Err(LocationValidationError::NotDirectory),
+    }
+}
+
+/// A share macOS mounts itself reads as unsupported to GIO without GVfs: it is not mounted yet.
+fn mounted_by_the_system(location: &Location, error: &glib::Error) -> bool {
+    #[cfg(target_os = "macos")]
+    return error.matches(gio::IOErrorEnum::NotSupported) && super::network_mount::mounts(location);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (location, error);
+        false
     }
 }
 

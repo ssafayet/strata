@@ -252,6 +252,19 @@ async fn mount_location_gio(
     strategy: MountStrategy,
     operation: &gio::MountOperation,
 ) -> Result<Option<Location>, glib::Error> {
+    #[cfg(target_os = "macos")]
+    if strata_fs::adapters::network_mount::mounts(location) {
+        let location = location.clone();
+        return gio::spawn_blocking(move || strata_fs::adapters::network_mount::mount(&location))
+            .await
+            .unwrap_or_else(|_| {
+                Err(glib::Error::new(
+                    gio::IOErrorEnum::Failed,
+                    "Connecting stopped",
+                ))
+            })
+            .map(Some);
+    }
     let file = gio_file_for_location(location);
     match strategy {
         MountStrategy::EnclosingVolume => file

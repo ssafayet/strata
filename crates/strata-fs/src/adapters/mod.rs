@@ -15,6 +15,8 @@ mod local_operations;
 mod local_preview;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_trash;
+#[cfg(target_os = "macos")]
+pub mod network_mount;
 mod solid_mtp;
 pub mod thumbnail_cache;
 pub mod trash;
