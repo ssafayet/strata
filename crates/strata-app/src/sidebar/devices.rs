@@ -12,6 +12,8 @@ use super::places::{self, Navigation};
 use crate::{App, shell, slots::Later};
 
 mod crypto;
+#[cfg(target_os = "macos")]
+mod diskutil;
 mod listing;
 mod lock;
 mod order;
@@ -567,35 +569,10 @@ fn release_disk(app: &mut App, point: std::path::PathBuf, seen: &Seen, tx: &mut 
         "eject"
     };
     release::begin_release(app, target, Some(tx), move |_| async move {
-        gio::spawn_blocking(move || diskutil(verb, &point))
+        gio::spawn_blocking(move || diskutil::run(verb, &point))
             .await
-            .unwrap_or_else(|_| Err(diskutil_error("diskutil stopped")))
+            .unwrap_or_else(|_| Err(diskutil::stopped()))
     });
-}
-
-#[cfg(target_os = "macos")]
-fn diskutil(verb: &str, point: &std::path::Path) -> Result<(), glib::Error> {
-    let output = std::process::Command::new("/usr/sbin/diskutil")
-        .arg(verb)
-        .arg(point)
-        .stdin(std::process::Stdio::null())
-        .output()
-        .map_err(|error| diskutil_error(&error.to_string()))?;
-    if output.status.success() {
-        return Ok(());
-    }
-    let said = String::from_utf8_lossy(&output.stderr);
-    let said = said.trim();
-    Err(diskutil_error(if said.is_empty() {
-        "diskutil failed"
-    } else {
-        said
-    }))
-}
-
-#[cfg(target_os = "macos")]
-fn diskutil_error(detail: &str) -> glib::Error {
-    glib::Error::new(gio::IOErrorEnum::Busy, detail)
 }
 
 async fn release_volume_media(
