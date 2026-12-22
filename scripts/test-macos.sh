@@ -22,12 +22,15 @@ run() {
 run strata-core storage::tests::a_set_xdg_folder storage::tests::macos_keeps \
   model::tests::the_trash_and_what_is_in_it
 run strata-fs sys::macos adapters::volume::mount_watch::macos adapters::volume::mounts::tests \
-  app::browser::tests::archive_activation::packages_open_on_macos adapters::macos_trash
+  app::browser::tests::archive_activation::packages_open_on_macos adapters::macos_trash \
+  adapters::network_mount adapters::local_files::recent adapters::local_files::tests::recent \
+  archive::destination::tests::without_procfs
 run strata-preview content_type::tests sandbox::quick_look sandbox::seatbelt sandbox::memory \
   sandbox::tests::seatbelt sandbox::runtime sandbox::plugin_process sandbox_helper::limits \
   sandbox_helper::media::tests::backends
 run strata-platform clipboard::hub::tests::the_macos_substrate
 run strata-desktop keys::table::tests keys::xkb::tests \
-  settings::plugins::tests::an_app_bundle
+  settings::plugins::tests::an_app_bundle services::login_path
 run strata-app plugins::unix_http commands::press theme::tests::curated_pairs menu_bar::tests \
-  thumbnails::tests::held_thumbnail terminal::tests::macos_falls_back settings_dialog::diagnostics
+  thumbnails::tests::held_thumbnail terminal::tests::macos_falls_back settings_dialog::diagnostics \
+  sidebar::devices::diskutil application::tests::cli_openings

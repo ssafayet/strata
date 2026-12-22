@@ -273,7 +273,8 @@ fn removing_from_recent_never_deletes_a_file() {
     let file = dir.path().join("kept.txt");
     std::fs::write(&file, b"kept").expect("file");
     let uri = gio::File::for_path(&file).uri().to_string();
-    let refused = glib::MainContext::default()
+    // A context of its own: other tests hold the default one.
+    let refused = glib::MainContext::new()
         .block_on(super::super::recent::GioRecentRemovalBackend.delete(&uri));
     assert!(refused.is_err());
     assert!(file.exists());
