@@ -122,6 +122,23 @@ pub(crate) fn queue_first(asked: impl IntoIterator<Item = Asked>) {
     });
 }
 
+/// What opening `paths` asks for, when the system opens them with Strata: from Finder, by a
+/// drop on the Dock icon, or with `open -a Strata`. A folder opens, a file is shown selected in
+/// its folder, as for a launch argument.
+#[cfg(any(test, target_os = "macos"))]
+pub(crate) fn openings_for_files(paths: &[std::path::PathBuf]) -> Vec<Opening> {
+    paths
+        .iter()
+        .map(|path| opening_for_argument(&path.clone().into_os_string(), None))
+        .collect()
+}
+
+/// Queues `openings`, each for a window of its own.
+#[cfg(any(test, target_os = "macos"))]
+pub(crate) fn queue_openings(openings: impl IntoIterator<Item = Opening>) {
+    queue_with(openings, None);
+}
+
 pub(crate) fn ask_for_window(location: Location) {
     queue_with([Opening::Argument(location)], None);
 }

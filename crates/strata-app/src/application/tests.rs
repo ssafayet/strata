@@ -138,6 +138,14 @@ fn cli_openings_unlock_targets_and_reveal_grouping() {
     for (args, handed, exp) in cases {
         assert_eq!(openings(&argv(args), Some(cwd), *handed), *exp, "{args:?}");
     }
+    // What the system opens with Strata are paths, never options, even named like one.
+    assert_eq!(
+        super::openings_for_files(&[
+            PathBuf::from("/srv/first"),
+            PathBuf::from("/srv/--unlock-volume=/dev/sdb1"),
+        ]),
+        vec![arg("/srv/first"), arg("/srv/--unlock-volume=/dev/sdb1")]
+    );
     for bad in [
         &[
             &b"--unlock-volume"[..],
