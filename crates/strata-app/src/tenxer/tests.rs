@@ -169,9 +169,14 @@ fn tenxer_toggle_chords_navigation_sidebar_and_revisit() {
                     .iter()
                     .map(|o| o.label.as_str())
                     .collect();
-                for want in ["First item", "Trash", "Network", "Pin / unpin folder"] {
+                for want in ["First item", "Trash", "Pin / unpin folder"] {
                     assert!(labels.contains(&want));
                 }
+                // Network is a place to go only where the system browses the network.
+                assert_eq!(
+                    labels.contains(&"Network"),
+                    crate::sidebar::HAS_NETWORK_BROWSING
+                );
                 k(&mut h, "g");
                 assert_eq!(h.app().browser().focused_item().map(|(_, p, _)| p), Some(0));
                 assert_eq!(h.app().browser().selected_positions(0), [2]);

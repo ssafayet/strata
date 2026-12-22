@@ -260,7 +260,7 @@ impl RecentAvailability {
     }
 }
 
-fn recent_backend_supported() -> bool {
+pub(crate) fn recent_backend_supported() -> bool {
     gio::Vfs::default()
         .supported_uri_schemes()
         .iter()
@@ -480,7 +480,7 @@ fn standard_place_chord_key(id: &str) -> Option<Command> {
 }
 
 /// `network:///` is GVfs's, which only freedesktop.org systems have.
-const HAS_NETWORK_BROWSING: bool = cfg!(target_os = "linux");
+pub(crate) const HAS_NETWORK_BROWSING: bool = cfg!(target_os = "linux");
 
 /// The name the system gives the videos folder: macOS calls it Movies.
 const VIDEOS_NAME: &str = if cfg!(target_os = "macos") {

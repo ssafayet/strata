@@ -133,8 +133,14 @@ fn go_options(first: &str, chooser: bool) -> Vec<(String, String)> {
         ),
         (one(bindings::GO_PROMPT), "Type a path"),
     ];
+    // Where the system has no network browsing or recent files (macOS), there is nowhere to go.
+    let unavailable = [
+        (!crate::sidebar::HAS_NETWORK_BROWSING).then_some(one(bindings::GO_NETWORK)),
+        (!crate::sidebar::recent_backend_supported()).then_some(one(bindings::GO_RECENT)),
+    ];
     rows.into_iter()
         .filter(|(keys, _)| !(chooser && CHOOSER_REFUSES.contains(keys)))
+        .filter(|(keys, _)| !unavailable.contains(&Some(*keys)))
         .map(|(keys, action)| (key_catalog::label(&keys), tr(action)))
         .collect()
 }
