@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-//! Network shares macOS mounts itself: an `smb://`, `afp://`, or `nfs://` address mounts under
-//! `/Volumes` as Finder's Connect to Server mounts it (NetFS, through AppleScript's `mount
-//! volume`), with the system's own password dialog and Keychain. GVfs mounts these on Linux.
+//! Network shares macOS mounts itself: an `smb://`, `afp://`, `nfs://`, WebDAV (`dav://`,
+//! `davs://`), or `ftp://` address mounts under `/Volumes` as Finder's Connect to Server mounts
+//! it (NetFS, through AppleScript's `mount volume`), with the system's own password dialog and
+//! Keychain; FTP mounts read-only. GVfs mounts these on Linux.
 
 use std::{
     io::Write,
@@ -14,8 +15,25 @@ use strata_core::model::Location;
 #[cfg(test)]
 mod tests;
 
-/// The schemes macOS mounts.
-const SCHEMES: [&str; 3] = ["smb", "afp", "nfs"];
+/// The schemes macOS mounts, each with the scheme NetFS knows it by.
+const SCHEMES: [(&str, &str); 6] = [
+    ("smb", "smb"),
+    ("afp", "afp"),
+    ("nfs", "nfs"),
+    ("ftp", "ftp"),
+    ("dav", "http"),
+    ("davs", "https"),
+];
+
+/// NetFS's schemes whose whole address is what mounts: no first folder names a share.
+const WHOLE_ADDRESS: [&str; 4] = ["nfs", "ftp", "http", "https"];
+
+fn netfs_scheme(scheme: &str) -> Option<&'static str> {
+    SCHEMES
+        .iter()
+        .find(|(known, _)| known.eq_ignore_ascii_case(scheme))
+        .map(|(_, netfs)| *netfs)
+}
 
 /// AppleScript's error number for a dialog the user cancelled.
 const USER_CANCELED: &str = "(-128)";
@@ -25,26 +43,25 @@ pub fn mounts(location: &Location) -> bool {
     location
         .uri_value()
         .and_then(|uri| uri.split_once("://"))
-        .is_some_and(|(scheme, _)| {
-            SCHEMES
-                .iter()
-                .any(|known| known.eq_ignore_ascii_case(scheme))
-        })
+        .is_some_and(|(scheme, _)| netfs_scheme(scheme).is_some())
 }
 
-/// What to mount for `uri`, and the folder inside it the address names. An SMB or AFP share
-/// is the address's first folder; without one, macOS asks which share. An NFS export can be
-/// any of the folders, so the whole path is mounted.
+/// What to mount for `uri`, in NetFS's scheme, and the folder inside it the address names. An
+/// SMB or AFP share is the address's first folder; without one, macOS asks which share. An NFS
+/// export, an FTP server, or a WebDAV site can start at any folder, so the whole address
+/// mounts.
 pub(super) fn share_and_folder(uri: &str) -> Option<(String, PathBuf)> {
-    let (scheme, rest) = uri.split_once("://")?;
+    let (given, rest) = uri.split_once("://")?;
+    let scheme = netfs_scheme(given)?;
     let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
     if authority.is_empty() {
         return None;
     }
     let path = path.split(['?', '#']).next().unwrap_or_default();
     let mut segments = path.split('/').filter(|segment| !segment.is_empty());
-    if scheme.eq_ignore_ascii_case("nfs") {
-        return Some((uri.split(['?', '#']).next()?.to_owned(), PathBuf::new()));
+    if WHOLE_ADDRESS.contains(&scheme) {
+        let address = rest.split(['?', '#']).next()?;
+        return Some((format!("{scheme}://{address}"), PathBuf::new()));
     }
     let Some(share) = segments.next() else {
         return Some((format!("{scheme}://{authority}"), PathBuf::new()));

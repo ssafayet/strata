@@ -16,7 +16,7 @@ fn an_address_mounts_its_share_and_leads_to_the_folder_inside() {
         ),
         (
             "SMB://nas/media/My%20Films?x=1#top",
-            Some(("SMB://nas/media", "My Films")),
+            Some(("smb://nas/media", "My Films")),
         ),
         (
             "afp://mac.local/Public/a",
@@ -29,6 +29,18 @@ fn an_address_mounts_its_share_and_leads_to_the_folder_inside() {
             "nfs://srv/exports/home/ana",
             Some(("nfs://srv/exports/home/ana", "")),
         ),
+        // WebDAV mounts as HTTP, the whole address, as FTP does.
+        (
+            "davs://cloud.example/remote.php/dav/files/ana",
+            Some(("https://cloud.example/remote.php/dav/files/ana", "")),
+        ),
+        ("dav://intranet/docs", Some(("http://intranet/docs", ""))),
+        (
+            "ftp://mirror.example/pub",
+            Some(("ftp://mirror.example/pub", "")),
+        ),
+        // GVfs's other schemes are not macOS's.
+        ("sftp://host/home", None),
         // A folder that would climb out of the share, or name a slash, leads nowhere.
         ("smb://nas/media/../etc", None),
         ("smb://nas/media/a%2Fb", None),
@@ -40,6 +52,7 @@ fn an_address_mounts_its_share_and_leads_to_the_folder_inside() {
     }
     assert!(mounts(&Location::uri("smb://nas/media")));
     assert!(mounts(&Location::uri("AFP://mac/Public")));
+    assert!(mounts(&Location::uri("davs://cloud.example/dav")));
     assert!(!mounts(&Location::uri("sftp://host/home")));
     assert!(!mounts(&Location::local("/Volumes/media")));
 }
