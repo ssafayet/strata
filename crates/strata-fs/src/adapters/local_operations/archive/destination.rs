@@ -45,6 +45,7 @@ use crate::{
 };
 
 /// Reading procfs avoids a process-global umask(2) race in the multithreaded GUI.
+#[cfg(target_os = "linux")]
 pub(super) fn process_umask() -> u32 {
     std::fs::read_to_string("/proc/self/status")
         .ok()
@@ -55,6 +56,30 @@ pub(super) fn process_umask() -> u32 {
             })
         })
         .unwrap_or(0o022)
+}
+
+/// Without procfs, the umask shows in what it leaves of a folder made with every permission:
+/// reading it with umask(2) would change it for every thread meanwhile. Strata never changes
+/// its umask, so one look serves the process.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn process_umask() -> u32 {
+    static UMASK: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *UMASK.get_or_init(|| umask_in(&std::env::temp_dir()).unwrap_or(0o022))
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(super) fn umask_in(directory: &Path) -> Option<u32> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .subsec_nanos();
+    let probe = directory.join(format!(".strata-umask-{}-{nanos}", std::process::id()));
+    std::fs::DirBuilder::new().mode(0o777).create(&probe).ok()?;
+    let mode = std::fs::symlink_metadata(&probe).map(|metadata| metadata.permissions().mode());
+    let _ = std::fs::remove_dir(&probe);
+    Some(0o777 & !mode.ok()?)
 }
 
 pub(super) fn permission_bits(mode: u32) -> u32 {
