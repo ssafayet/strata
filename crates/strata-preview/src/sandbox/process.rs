@@ -3,8 +3,7 @@
 
 use std::{
     io,
-    ops::ControlFlow,
-    process::{Child, Command, ExitStatus, Stdio},
+    process::{Child, Command, ExitStatus},
     thread,
     time::{Duration, Instant},
 };
@@ -15,6 +14,8 @@ use rustix::{
 };
 
 use super::Cancellation;
+#[cfg(target_os = "linux")]
+use std::{ops::ControlFlow, process::Stdio};
 
 const NAMESPACE_WAIT: Duration = Duration::from_secs(1);
 
@@ -26,6 +27,7 @@ pub struct Renderer {
     _info: Option<rustix::fd::OwnedFd>,
     /// Holds bubblewrap's own startup errors too, but never the helper's stderr: bubblewrap
     /// closes the info pipe inside the sandbox.
+    #[cfg(target_os = "linux")]
     info_report: Vec<u8>,
 }
 
@@ -38,6 +40,7 @@ impl Renderer {
         self.namespace_reported
     }
 
+    #[cfg(target_os = "linux")]
     pub(super) fn info_report(&self) -> String {
         String::from_utf8_lossy(&self.info_report)
             .trim_end()
@@ -73,6 +76,7 @@ impl Renderer {
     }
 }
 
+#[cfg(target_os = "linux")]
 pub(super) fn spawn_renderer(command: &mut Command) -> io::Result<Renderer> {
     use std::os::unix::process::CommandExt;
 
@@ -95,6 +99,21 @@ pub(super) fn spawn_renderer(command: &mut Command) -> io::Result<Renderer> {
     })
 }
 
+/// Seatbelt confines the process `sandbox-exec` becomes: there is no namespace to wait for.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn spawn_renderer(command: &mut Command) -> io::Result<Renderer> {
+    use std::os::unix::process::CommandExt;
+
+    let child = command.process_group(0).spawn()?;
+    super::memory::watch(child.id(), super::ADDRESS_SPACE_LIMIT_BYTES);
+    Ok(Renderer {
+        child,
+        init: None,
+        namespace_reported: true,
+        _info: None,
+    })
+}
+
 fn timespec(duration: Duration) -> Timespec {
     Timespec {
         tv_sec: duration.as_secs() as i64,
@@ -102,6 +121,7 @@ fn timespec(duration: Duration) -> Timespec {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn read_info(info: &rustix::fd::OwnedFd, report: &mut Vec<u8>) -> ControlFlow<Option<Pid>> {
     let mut chunk = [0; 512];
     match rustix::io::read(info, &mut chunk) {
@@ -115,6 +135,7 @@ fn read_info(info: &rustix::fd::OwnedFd, report: &mut Vec<u8>) -> ControlFlow<Op
     }
 }
 
+#[cfg(target_os = "linux")]
 /// Waits up to `remaining` for more of bubblewrap's info report, or its exit.
 fn poll_info(
     info: &rustix::fd::OwnedFd,
@@ -140,6 +161,7 @@ fn poll_info(
     }
 }
 
+#[cfg(target_os = "linux")]
 fn namespace_init(info: &rustix::fd::OwnedFd, child: &Child, report: &mut Vec<u8>) -> Option<Pid> {
     let deadline = Instant::now() + NAMESPACE_WAIT;
     let bwrap = child_pidfd(child);
@@ -157,6 +179,7 @@ fn namespace_init(info: &rustix::fd::OwnedFd, child: &Child, report: &mut Vec<u8
     }
 }
 
+#[cfg(target_os = "linux")]
 fn reported_init(report: &[u8]) -> Option<Pid> {
     let report = std::str::from_utf8(report).ok()?;
     let (_, after) = report.split_once("\"child-pid\":")?;
@@ -190,7 +213,7 @@ pub(super) fn cloexec_pipe() -> io::Result<(rustix::fd::OwnedFd, rustix::fd::Own
 /// A pipe whose two ends close on exec: the read end, then the write end.
 ///
 /// Without `pipe2`, close-on-exec is set after creation, so a fork on another thread in
-/// between could inherit an end. Helpers start only after `bubblewrap()`, which refuses here.
+/// between could inherit an end. Helpers start only after `launcher()` finds their confinement.
 #[cfg(not(target_os = "linux"))]
 pub(super) fn cloexec_pipe() -> io::Result<(rustix::fd::OwnedFd, rustix::fd::OwnedFd)> {
     let (read, write) = rustix::pipe::pipe()?;

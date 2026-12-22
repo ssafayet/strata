@@ -8,14 +8,18 @@ use std::{
     process::Command,
 };
 
+#[cfg(target_os = "linux")]
+use super::TEMPORARY_STORAGE_LIMIT_BYTES;
 use super::{
     ADDRESS_SPACE_LIMIT_BYTES, FILE_SIZE_LIMIT_BYTES, MAX_OUTPUT_BYTES, MediaPreviewBackend,
-    ParseOperation, PdfRenderSize, TEMPORARY_STORAGE_LIMIT_BYTES, runtime,
+    ParseOperation, PdfRenderSize, runtime,
 };
 use crate::services::{MediaPreviewSize, ModelRender, ModelRenderPurpose};
 
+#[cfg(target_os = "linux")]
 const ARCHITECTURES: [&str; 2] = ["x86_64-linux-gnu", "aarch64-linux-gnu"];
 
+#[cfg(target_os = "linux")]
 const SYSTEM_BINDS: [&str; 21] = [
     "--ro-bind-try",
     "/lib",
@@ -40,6 +44,7 @@ const SYSTEM_BINDS: [&str; 21] = [
     "/etc/ImageMagick-6",
 ];
 
+#[cfg(target_os = "linux")]
 const GL_LIBRARIES: [&str; 9] = [
     "libGL.so.1",
     "libEGL.so.1",
@@ -64,10 +69,12 @@ pub fn sandbox_tool(name: &str) -> Option<PathBuf> {
         })
 }
 
+#[cfg(target_os = "linux")]
 fn bind_try(command: &mut Command, path: &str) {
     command.arg("--ro-bind-try").arg(path).arg(path);
 }
 
+#[cfg(target_os = "linux")]
 fn bind_alternatives(command: &mut Command, libraries: &[&str], path: fn(&str, &str) -> String) {
     for architecture in ARCHITECTURES {
         for library in libraries {
@@ -76,6 +83,7 @@ fn bind_alternatives(command: &mut Command, libraries: &[&str], path: fn(&str, &
     }
 }
 
+#[cfg(target_os = "linux")]
 pub(super) fn runtime_command(bwrap: &Path, needs_media_libraries: bool) -> Command {
     let runtime = runtime::current();
     let mut command = Command::new(bwrap);
@@ -147,7 +155,7 @@ pub(super) fn sandbox_command(
     value: i32,
     media_backend: MediaPreviewBackend,
     devices: &[PathBuf],
-) -> Command {
+) -> Result<Command, String> {
     SandboxCommand {
         bwrap,
         executable,
@@ -170,6 +178,10 @@ pub(super) struct SandboxCommand<'a> {
     pub(super) operation: ParseOperation,
     pub(super) value: i32,
     pub(super) media_backend: MediaPreviewBackend,
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(dead_code, reason = "VideoToolbox needs no device nodes")
+    )]
     pub(super) devices: &'a [PathBuf],
 }
 
@@ -214,6 +226,7 @@ fn helper_value(operation: &ParseOperation, value: i32) -> String {
 }
 
 impl SandboxCommand<'_> {
+    #[cfg(target_os = "linux")]
     fn bind_media_devices(&self, command: &mut Command) {
         if self.media_backend == MediaPreviewBackend::Software {
             return;
@@ -235,6 +248,15 @@ impl SandboxCommand<'_> {
         }
     }
 
+    fn limits(&self) -> [String; 3] {
+        [
+            format!("--as={ADDRESS_SPACE_LIMIT_BYTES}"),
+            "--cpu=10".to_owned(),
+            format!("--fsize={}", self.file_size_limit()),
+        ]
+    }
+
+    #[cfg(target_os = "linux")]
     fn bind_output_with_limits(&self, command: &mut Command) {
         command.arg("--bind").arg(self.output).arg("/output");
         // Keep CPU-scaled glibc arenas within the helper's address-space limit.
@@ -242,13 +264,12 @@ impl SandboxCommand<'_> {
         command.arg("--");
         command
             .arg(&runtime::current().prlimit)
-            .arg(format!("--as={ADDRESS_SPACE_LIMIT_BYTES}"))
-            .arg("--cpu=10")
-            .arg(format!("--fsize={}", self.file_size_limit()))
+            .args(self.limits())
             .arg("--");
     }
 
-    fn push_destination(&self, command: &mut Command) {
+    /// Where the helper writes: `output` is the private output as the helper sees it.
+    fn push_destination(&self, command: &mut Command, output: &Path) {
         match &self.operation {
             ParseOperation::PreviewMedia(size) | ParseOperation::PreviewAudio(size) => {
                 let size = MediaPreviewSize::new(size.width, size.height);
@@ -264,13 +285,14 @@ impl SandboxCommand<'_> {
                 command.arg(cell_edge.to_string());
             }
             operation => {
-                command.arg(format!("/output/{}", operation.output_name()));
+                command.arg(output.join(operation.output_name()));
                 command.arg(helper_value(operation, self.value));
             }
         }
     }
 
-    pub(super) fn build(self) -> Command {
+    #[cfg(target_os = "linux")]
+    pub(super) fn build(self) -> Result<Command, String> {
         let mut command = runtime_command(self.bwrap, self.operation.needs_media_libraries());
         let sandbox_input = sandbox_input_path(self.input);
         command
@@ -297,12 +319,50 @@ impl SandboxCommand<'_> {
             self.operation.argument(),
             &sandbox_input,
         ]);
-        self.push_destination(&mut command);
+        self.push_destination(&mut command, Path::new("/output"));
         command.arg(self.media_backend.argument());
+        Ok(command)
+    }
+
+    /// The helper under a Seatbelt profile; one-shot renders also run under the limiter.
+    #[cfg(target_os = "macos")]
+    pub(super) fn build(self) -> Result<Command, String> {
+        use crate::sandbox_helper::limits;
+
+        let scratch = self.output.join("tmp");
+        fs::create_dir_all(&scratch).map_err(|error| super::sandbox_start_failed(&error))?;
+        let mut command = super::seatbelt::Profile::new(self.executable)
+            .read(self.input)
+            .write_tree(self.output)
+            .command(self.bwrap, self.executable)
+            .ok_or_else(|| "The preview file's path can't be used in the sandbox".to_owned())?;
+        let runtime = runtime::current();
         command
+            .env("PATH", &runtime.path)
+            .env("HOME", "/nonexistent")
+            .env("TMPDIR", &scratch)
+            .env("XDG_CACHE_HOME", scratch.join("cache"));
+        if let Some(loaders) = &runtime.gdk_pixbuf_module_file {
+            command.env("GDK_PIXBUF_MODULE_FILE", loaders);
+        }
+        if !self.operation.is_media() {
+            command
+                .arg(limits::FLAG)
+                .args(self.limits())
+                .arg("--")
+                .arg(self.executable);
+        }
+        command
+            .arg("--preview-helper")
+            .arg(self.operation.argument())
+            .arg(self.input);
+        self.push_destination(&mut command, self.output);
+        command.arg(self.media_backend.argument());
+        Ok(command)
     }
 }
 
+#[cfg(target_os = "linux")]
 pub(super) fn sandbox_input_path(input: &Path) -> String {
     match input.extension().and_then(|extension| extension.to_str()) {
         Some(extension)

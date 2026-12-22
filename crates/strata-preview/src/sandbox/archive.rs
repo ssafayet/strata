@@ -120,11 +120,12 @@ fn spawn(archive_path: &Path, password: Option<&str>) -> Result<Renderer, String
     let running_executable = PathBuf::from(format!("/proc/{}/exe", std::process::id()));
     let executable =
         resolve_renderer_executable(&current_executable, &running_executable, output.path())?;
-    let bwrap = super::bubblewrap()?;
+    let bwrap = super::launcher()?;
     let mut command = rar_extraction_command(&bwrap, &executable, &archive_path, password)?;
     spawn_renderer(&mut command).map_err(|error| super::sandbox_start_failed(&error))
 }
 
+#[cfg(target_os = "linux")]
 fn rar_extraction_command(
     bwrap: &Path,
     executable: &Path,
@@ -149,6 +150,38 @@ fn rar_extraction_command(
     command
         .args(["/app/strata", "--preview-helper", "extract-rar"])
         .arg(&sandbox_input);
+    with_password(command, password)
+}
+
+/// UnRAR under a Seatbelt profile that reads the archive and writes nothing, and the limiter.
+#[cfg(target_os = "macos")]
+fn rar_extraction_command(
+    launcher: &Path,
+    executable: &Path,
+    archive_path: &Path,
+    password: Option<&str>,
+) -> Result<Command, String> {
+    use crate::sandbox_helper::limits;
+
+    let mut command = super::seatbelt::Profile::new(executable)
+        .read(archive_path)
+        .command(launcher, executable)
+        .ok_or_else(|| "The archive's path can't be used in the sandbox".to_owned())?;
+    command
+        .env("HOME", "/nonexistent")
+        .arg(limits::FLAG)
+        .arg(format!("--as={ADDRESS_SPACE_LIMIT_BYTES}"))
+        .arg(format!("--cpu={RAR_CPU_TIME_LIMIT_SECS}"))
+        .arg("--fsize=0")
+        .arg("--")
+        .arg(executable)
+        .args(["--preview-helper", "extract-rar"])
+        .arg(archive_path);
+    with_password(command, password)
+}
+
+/// Streams members to the parent, with the password, if any, on the helper's stdin.
+fn with_password(mut command: Command, password: Option<&str>) -> Result<Command, String> {
     command.stdin(Stdio::null());
     command.stdout(Stdio::piped());
     command.stderr(Stdio::null());

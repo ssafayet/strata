@@ -368,6 +368,14 @@ pub fn run(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
     if is_preview_helper(&arguments) {
         return preview_helper(&arguments[2..]);
     }
+    // macOS has no prlimit, so a confined helper sets its own limits through Strata.
+    if arguments
+        .get(1)
+        .is_some_and(|argument| argument == sandbox_helper::limits::FLAG)
+    {
+        eprintln!("{}", sandbox_helper::limits::run(&arguments[2..]));
+        return ExitCode::FAILURE;
+    }
     if let Some(code) = setup::run(&arguments) {
         return code;
     }

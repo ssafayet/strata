@@ -4,7 +4,7 @@ use std::{collections::HashMap, ffi::OsString, os::unix::ffi::OsStringExt, path:
 
 use super::{
     ALLOWED_RUNTIME_ROOTS, ConfigurationProblem, GDK_PIXBUF_MODULE_FILE_VARIABLE, PATH_VARIABLE,
-    PRLIMIT_VARIABLE, ROOT_VARIABLE, Runtime, configuration_problem, resolve,
+    PRLIMIT_VARIABLE, ROOT_VARIABLE, Runtime, USES_PRLIMIT, configuration_problem, resolve,
 };
 
 fn resolve_with(vars: &[(&str, &str)]) -> Runtime {
@@ -16,33 +16,36 @@ fn resolve_with(vars: &[(&str, &str)]) -> Runtime {
 fn runtime_overrides_merge_with_embedded_defaults_and_reject_unsafe_values() {
     let emb = Runtime::embedded();
     assert_eq!(resolve_with(&[]), emb);
+    // A runtime root other than the default (`/nix/store` on Linux, `/usr/local` on macOS).
+    let store = ALLOWED_RUNTIME_ROOTS[1];
+    let other_store = ALLOWED_RUNTIME_ROOTS[2];
 
+    let tools = format!("{store}/ffmpeg/bin:{store}/magick/bin");
+    let prlimit = format!("{store}/util-linux/bin/prlimit");
+    let loaders = format!("{store}/loaders/loaders.cache");
     let full = resolve_with(&[
-        (PATH_VARIABLE, "/nix/store/ffmpeg/bin:/nix/store/magick/bin"),
-        (ROOT_VARIABLE, "/nix/store"),
-        (PRLIMIT_VARIABLE, "/nix/store/util-linux/bin/prlimit"),
-        (
-            GDK_PIXBUF_MODULE_FILE_VARIABLE,
-            "/nix/store/loaders/loaders.cache",
-        ),
+        (PATH_VARIABLE, &tools),
+        (ROOT_VARIABLE, store),
+        (PRLIMIT_VARIABLE, &prlimit),
+        (GDK_PIXBUF_MODULE_FILE_VARIABLE, &loaders),
     ]);
-    assert_eq!(full.root, "/nix/store");
-    assert_eq!(full.prlimit, "/nix/store/util-linux/bin/prlimit");
+    assert_eq!(full.root, store);
+    assert_eq!(full.prlimit, prlimit);
     assert_eq!(
         full.gdk_pixbuf_module_file.as_deref(),
-        Some("/nix/store/loaders/loaders.cache")
+        Some(loaders.as_str())
     );
     let dirs: Vec<_> = full.tool_directories().collect();
     assert_eq!(
         dirs,
         [
-            Path::new("/nix/store/ffmpeg/bin"),
-            Path::new("/nix/store/magick/bin")
+            Path::new(&format!("{store}/ffmpeg/bin")),
+            Path::new(&format!("{store}/magick/bin"))
         ]
     );
 
-    let part = resolve_with(&[(ROOT_VARIABLE, "/gnu/store")]);
-    assert!(part.root == "/gnu/store" && part.path == emb.path && part.prlimit == emb.prlimit);
+    let part = resolve_with(&[(ROOT_VARIABLE, other_store)]);
+    assert!(part.root == other_store && part.path == emb.path && part.prlimit == emb.prlimit);
 
     for bad in [
         "",
@@ -121,9 +124,10 @@ fn configuration_problem_names_the_missing_runtime_piece() {
         prlimit: bin.join("missing").display().to_string(),
         ..runtime()
     };
+    // macOS limits helpers with Strata itself, so it never needs prlimit.
     assert_eq!(
         configuration_problem(&missing_prlimit, true),
-        Some(ConfigurationProblem::PrlimitMissing {
+        USES_PRLIMIT.then(|| ConfigurationProblem::PrlimitMissing {
             path: missing_prlimit.prlimit.clone(),
         })
     );

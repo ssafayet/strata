@@ -217,6 +217,12 @@ Location: `crates/strata-preview/src/sandbox_helper/archive_rar.rs`
 
 Reason: `unrar`'s safe wrapper cannot stream member bytes without writing to disk, so the sandboxed extraction helper calls `unrar_sys` directly. FFI is confined to the sandboxed helper child process, a compile-time `offset_of!` assertion guards `HeaderDataEx`'s field layout against `unrar_sys` struct packing changes, and `Archive::drop` closes handles only after all synchronous callbacks have returned.
 
+### Sandboxed helpers' memory on macOS
+
+Location: `crates/strata-preview/src/sandbox/memory.rs::{list_group,footprint}`
+
+Reason: macOS does not enforce `RLIMIT_AS`, which bounds a preview helper's memory on Linux, so the parent watches the physical footprint of the helper's process group and kills it past the same limit. Neither Rust's standard library nor `rustix` lists a process group's members or reads another process's footprint; only libproc does. `list_group` passes `proc_listpgrppids` a stack array with its exact byte size and reads back no more IDs than it holds. `footprint` passes `proc_pid_rusage` an initialized, aligned buffer of `u64` words whose size a compile-time assertion ties to `libc::rusage_info_v2`, and reads only `ri_phys_footprint`. libproc keeps no pointer to either buffer.
+
 ### PDF text-layer glyph bounding boxes
 
 Location: `crates/strata-preview/src/sandbox_helper/pdf.rs::pdf_text_layer`

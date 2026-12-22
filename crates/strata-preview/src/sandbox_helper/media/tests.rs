@@ -161,6 +161,10 @@ fn backends_decoder_bounds_seek_placement_and_metadata_validation() {
     let ord = mk(107850, false);
     for b in auto {
         let a = cmd_args(Path::new("/input"), &ord, &b, Track::Video).join(" ");
+        // macOS runs decoders under Strata's own limiter, which takes prlimit's arguments.
+        let a = a
+            .strip_prefix(&format!("{} ", super::super::limits::FLAG))
+            .unwrap_or(&a);
         assert!(
             a.starts_with("--core=0")
                 && a.contains("-max_pixels 50000000")

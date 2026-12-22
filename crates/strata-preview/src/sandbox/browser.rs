@@ -8,7 +8,6 @@ use std::{
     io,
     os::unix::{fs::MetadataExt, net::UnixStream},
     path::{Path, PathBuf},
-    process::Stdio,
     sync::{
         Arc, Condvar, Mutex, OnceLock,
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -610,10 +609,45 @@ fn open_source(path: &Path) -> Result<File, String> {
     open_regular(path).map_err(|e| crate::error_text::io_error_message(&e))
 }
 
+/// Opened without blocking, so a FIFO cannot hang the request, and only if it is a regular file.
+#[cfg(target_os = "macos")]
+fn open_source(path: &Path) -> Result<File, String> {
+    use rustix::fs::{FileType, Mode, OFlags, fstat, open};
+    let opened = || -> io::Result<File> {
+        let file = open(
+            path,
+            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
+            Mode::empty(),
+        )?;
+        if FileType::from_raw_mode(fstat(&file)?.st_mode) != FileType::RegularFile {
+            return Err(io::Error::other("Browser input is not a regular file"));
+        }
+        Ok(File::from(file))
+    };
+    opened().map_err(|e| crate::error_text::io_error_message(&e))
+}
+
 /// Only a sandboxed worker reads the source, and this system has none.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 fn open_source(_path: &Path) -> Result<File, String> {
     Err(super::no_sandbox_on_this_system())
+}
+
+/// The path a one-shot sandbox opens for `file`: the one it was opened at, not a name that has
+/// since been reused.
+#[cfg(target_os = "linux")]
+fn source_path(file: &File) -> io::Result<PathBuf> {
+    use std::os::fd::AsRawFd;
+    Ok(PathBuf::from(format!("/proc/self/fd/{}", file.as_raw_fd())))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn source_path(file: &File) -> io::Result<PathBuf> {
+    Ok(PathBuf::from(
+        rustix::fs::getpath(file)?
+            .into_string()
+            .map_err(io::Error::other)?,
+    ))
 }
 
 #[cfg(target_os = "linux")]
@@ -986,10 +1020,9 @@ impl Worker {
         match self {
             Self::Persistent(worker) => worker.execute(file, operation, cancellation),
             Self::OneShot => {
-                use std::os::fd::AsRawFd;
                 let operation = parse_operation(operation);
                 let output = super::parse(
-                    Path::new(&format!("/proc/self/fd/{}", file.as_raw_fd())),
+                    &source_path(file)?,
                     operation.clone(),
                     256,
                     super::MediaPreviewBackend::Software,
@@ -1023,17 +1056,23 @@ struct ProcessWorker {
     _snapshot: super::PrivateOutput,
 }
 
+#[cfg_attr(
+    not(target_os = "linux"),
+    expect(dead_code, reason = "only Linux starts pooled workers")
+)]
 enum Startup {
     Ready(ProcessWorker),
     NamespacesRestricted,
 }
 
+#[cfg(target_os = "linux")]
 #[derive(Debug, PartialEq)]
 enum Readiness {
     Ready,
     NamespacesRestricted,
 }
 
+#[cfg(target_os = "linux")]
 fn read_readiness(socket: &mut impl io::Read) -> io::Result<Readiness> {
     let mut byte = [0];
     socket.read_exact(&mut byte)?;
@@ -1047,6 +1086,7 @@ fn read_readiness(socket: &mut impl io::Read) -> io::Result<Readiness> {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn handshake_failure(child: &mut super::Renderer, error: &io::Error) -> String {
     super::terminate(child);
     tracing::warn!(%error, report = %child.info_report(), "browser sandbox handshake failed");
@@ -1114,6 +1154,13 @@ impl ProcessWorker {
         result.recv().map_err(io::Error::other)?
     }
 
+    /// Pooled workers rely on Landlock and seccomp, so other systems render each job on its own.
+    #[cfg(not(target_os = "linux"))]
+    fn spawn_on_launcher() -> io::Result<Startup> {
+        Err(io::Error::other(super::no_sandbox_on_this_system()))
+    }
+
+    #[cfg(target_os = "linux")]
     fn spawn_on_launcher() -> io::Result<Startup> {
         let snapshot = super::PrivateOutput::create()?;
         let executable = super::resolve_renderer_executable(
@@ -1125,7 +1172,7 @@ impl ProcessWorker {
         let (mut socket, child_socket) = UnixStream::pair()?;
         socket.set_read_timeout(Some(super::WALL_TIME_LIMIT))?;
         socket.set_write_timeout(Some(super::WALL_TIME_LIMIT))?;
-        let bwrap = super::bubblewrap().map_err(io::Error::other)?;
+        let bwrap = super::launcher().map_err(io::Error::other)?;
         let mut command = super::runtime_command(&bwrap, true);
         command
             .args(["--ro-bind"])
@@ -1151,9 +1198,11 @@ impl ProcessWorker {
                 "/app/strata",
                 "--browser-worker",
             ])
-            .stdin(Stdio::from(std::os::fd::OwnedFd::from(child_socket)))
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stdin(std::process::Stdio::from(std::os::fd::OwnedFd::from(
+                child_socket,
+            )))
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
         let mut child = super::spawn_renderer(&mut command)?;
         // The command still owns the supervisor's socket end, which would hide
         // an early exit until the read timeout.

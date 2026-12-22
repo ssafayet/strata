@@ -21,6 +21,7 @@ mod browser;
 mod document_media;
 mod image_conversion;
 mod isobmff;
+pub mod limits;
 mod media;
 mod model;
 mod operations;

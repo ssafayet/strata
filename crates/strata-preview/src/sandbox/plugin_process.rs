@@ -35,6 +35,7 @@ pub const MAX_PLUGIN_PROCESS_TIMEOUT: Duration = Duration::from_secs(10);
 pub const DEFAULT_PLUGIN_OUTPUT_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_PLUGIN_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 
+#[cfg(target_os = "linux")]
 const PLUGIN_TMPFS_LIMIT_BYTES: u64 = 64 * 1024 * 1024;
 const PLUGIN_FILE_SIZE_LIMIT_BYTES: u64 = 64 * 1024 * 1024;
 const DRAIN_AFTER_TRUNCATE_BYTES: usize = 64 * 1024;
@@ -42,6 +43,7 @@ const MAX_SAFE_FILENAME_LEN: usize = 128;
 const MAX_ENV_VALUE_BYTES: usize = 4096;
 const WAIT_POLL_QUANTUM: Duration = Duration::from_millis(20);
 
+#[cfg(target_os = "linux")]
 const PLUGIN_SYSTEM_BINDS: &[&str] = &[
     "/lib",
     "/lib64",
@@ -51,6 +53,13 @@ const PLUGIN_SYSTEM_BINDS: &[&str] = &[
     "/etc/ld.so.cache",
     "/var/cache/fontconfig",
 ];
+
+/// Where a plugin may run programs from outside the runtime root.
+#[cfg(not(target_os = "macos"))]
+const SYSTEM_PROGRAM_DIRECTORIES: &[&str] = &["/bin"];
+/// macOS ships `git`, `sqlite3`, and `openssl` in `/usr/bin`, on its sealed system volume.
+#[cfg(target_os = "macos")]
+const SYSTEM_PROGRAM_DIRECTORIES: &[&str] = &["/bin", "/usr/bin"];
 
 const BLOCKED_ENV_PREFIXES: &[&str] = &[
     "LD_",
@@ -309,7 +318,11 @@ fn validate_program(program: &str, runtime_root: &str) -> Result<(), PluginProce
             "path traversal is not allowed: `{program}`"
         )));
     }
-    if path.starts_with(runtime_root) || path.starts_with("/bin") {
+    if path.starts_with(runtime_root)
+        || SYSTEM_PROGRAM_DIRECTORIES
+            .iter()
+            .any(|directory| path.starts_with(directory))
+    {
         Ok(())
     } else {
         Err(PluginProcessError::InvalidProgram(format!(
@@ -598,6 +611,7 @@ fn rewrite_workspace_arg(arg: &str, ws: &BoundWorkspaceDir) -> String {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn append_sandbox_binds(
     command: &mut Command,
     runtime: &Runtime,
@@ -644,6 +658,132 @@ fn append_sandbox_binds(
     }
 }
 
+/// The program's whole environment: fixed variables, the plugin's allowed ones, then the host's.
+fn environment(
+    runtime: &Runtime,
+    request: &PluginProcessRequest,
+    scratch: &Path,
+    to_host: &dyn Fn(&str) -> String,
+) -> Vec<(String, String)> {
+    let scratch = scratch.to_string_lossy();
+    let mut environment = vec![
+        ("PATH".to_owned(), runtime.path.clone()),
+        ("LC_ALL".to_owned(), "C".to_owned()),
+        ("HOME".to_owned(), "/nonexistent".to_owned()),
+        ("TMPDIR".to_owned(), scratch.clone().into_owned()),
+        ("XDG_CACHE_HOME".to_owned(), format!("{scratch}/cache")),
+        ("MALLOC_ARENA_MAX".to_owned(), "1".to_owned()),
+    ];
+    for (key, value) in &request.env {
+        if is_safe_env_var(key, value) {
+            environment.push((key.clone(), value.clone()));
+        } else {
+            tracing::debug!(env_key = %key, "dropping disallowed plugin subprocess env var");
+        }
+    }
+    for (key, value) in &request.host_env {
+        if is_valid_host_env_var(key, value) {
+            environment.push((key.clone(), to_host(value)));
+        } else {
+            tracing::warn!(env_key = %key, "ignoring malformed host_env entry");
+        }
+    }
+    environment
+}
+
+/// Each path the program would see under bubblewrap, and where it is on the host.
+///
+/// Seatbelt cannot mount, so on macOS the program is given the host paths instead.
+#[cfg(target_os = "macos")]
+fn host_mounts(scope: &ResolvedMountScope) -> Vec<(PathBuf, PathBuf)> {
+    let mut mounts = match scope {
+        ResolvedMountScope::None => Vec::new(),
+        ResolvedMountScope::ActiveFile(bound) => {
+            vec![(bound.sandbox_path.clone(), bound.canonical.clone())]
+        }
+        ResolvedMountScope::WorkspaceDir(ws) => {
+            let mut mounts = vec![(
+                PathBuf::from(SANDBOX_WORKSPACE_DIR),
+                ws.canonical_root.clone(),
+            )];
+            mounts.extend(
+                ws.extra_ro_binds
+                    .iter()
+                    .map(|(host, sandbox)| (sandbox.clone(), host.clone())),
+            );
+            mounts
+        }
+    };
+    // Deepest first, so a path inside a nested mount maps through that mount.
+    mounts.sort_by_key(|(sandbox, _)| std::cmp::Reverse(sandbox.components().count()));
+    mounts
+}
+
+/// `value` with a leading sandbox path, or one after `name=`, replaced by its host path.
+#[cfg(target_os = "macos")]
+fn to_host(value: &str, mounts: &[(PathBuf, PathBuf)]) -> String {
+    let (prefix, path) = match value.split_once('=') {
+        Some((name, path)) if !name.contains('/') => (&value[..=name.len()], path),
+        _ => ("", value),
+    };
+    mounts
+        .iter()
+        .find_map(|(sandbox, host)| {
+            let rest = Path::new(path).strip_prefix(sandbox).ok()?;
+            let host = if rest.as_os_str().is_empty() {
+                host.clone()
+            } else {
+                host.join(rest)
+            };
+            Some(format!("{prefix}{}", host.to_string_lossy()))
+        })
+        .unwrap_or_else(|| value.to_owned())
+}
+
+/// The program under a Seatbelt profile that reads only its mounts' host paths and writes only
+/// `scratch`, then under Strata's limiter.
+#[cfg(target_os = "macos")]
+fn build_seatbelt_command(
+    launcher: &Path,
+    runtime: &Runtime,
+    request: &PluginProcessRequest,
+    mount_scope: &ResolvedMountScope,
+    scratch: &Path,
+) -> Result<Command, PluginProcessError> {
+    use crate::sandbox_helper::limits;
+
+    validate_program(&request.program, &runtime.root)?;
+    let mounts = host_mounts(mount_scope);
+    let args: Vec<String> = rewrite_args(&request.args, mount_scope)?
+        .iter()
+        .map(|arg| to_host(arg, &mounts))
+        .collect();
+    let executable = std::env::current_exe()?;
+    let profile = mounts.iter().fold(
+        super::seatbelt::Profile::new(&executable).write_tree(scratch),
+        |profile, (_, host)| profile.read_tree(host),
+    );
+    let mut command = profile.command(launcher, &executable).ok_or_else(|| {
+        PluginProcessError::InvalidInputFile("a path can't be used in the sandbox".to_owned())
+    })?;
+    command.envs(environment(runtime, request, scratch, &|value| {
+        to_host(value, &mounts)
+    }));
+    if let ResolvedMountScope::WorkspaceDir(ws) = mount_scope {
+        command.current_dir(&ws.canonical_dir);
+    }
+    command
+        .arg(limits::FLAG)
+        .arg(format!("--as={ADDRESS_SPACE_LIMIT_BYTES}"))
+        .arg(format!("--cpu={}", MAX_PLUGIN_PROCESS_TIMEOUT.as_secs()))
+        .arg(format!("--fsize={PLUGIN_FILE_SIZE_LIMIT_BYTES}"))
+        .arg("--")
+        .arg(&request.program)
+        .args(args);
+    Ok(command)
+}
+
+#[cfg(target_os = "linux")]
 fn build_bwrap_command(
     bwrap: &Path,
     runtime: &Runtime,
@@ -659,38 +799,11 @@ fn build_bwrap_command(
         "--unshare-all",
         "--new-session",
         "--clearenv",
-        "--setenv",
-        "PATH",
-        runtime.path.as_str(),
-        "--setenv",
-        "LC_ALL",
-        "C",
-        "--setenv",
-        "HOME",
-        "/nonexistent",
-        "--setenv",
-        "TMPDIR",
-        "/tmp",
-        "--setenv",
-        "XDG_CACHE_HOME",
-        "/tmp/cache",
-        "--setenv",
-        "MALLOC_ARENA_MAX",
-        "1",
     ]);
-    for (key, value) in &request.env {
-        if is_safe_env_var(key, value) {
-            command.args(["--setenv", key.as_str(), value.as_str()]);
-        } else {
-            tracing::debug!(env_key = %key, "dropping disallowed plugin subprocess env var");
-        }
-    }
-    for (key, value) in &request.host_env {
-        if is_valid_host_env_var(key, value) {
-            command.args(["--setenv", key.as_str(), value.as_str()]);
-        } else {
-            tracing::warn!(env_key = %key, "ignoring malformed host_env entry");
-        }
+    for (key, value) in environment(runtime, request, Path::new("/tmp"), &|value| {
+        value.to_owned()
+    }) {
+        command.args(["--setenv", key.as_str(), value.as_str()]);
     }
     append_sandbox_binds(&mut command, runtime, mount_scope);
     command
@@ -713,7 +826,7 @@ pub fn run_sandboxed(
     request: &PluginProcessRequest,
     cancel: &Cancellation,
 ) -> Result<PluginProcessOutput, PluginProcessError> {
-    let bwrap = super::bubblewrap().map_err(PluginProcessError::SandboxUnavailable)?;
+    let bwrap = super::launcher().map_err(PluginProcessError::SandboxUnavailable)?;
     run_sandboxed_with_bwrap(Some(&bwrap), runtime::current(), request, cancel)
 }
 
@@ -737,7 +850,7 @@ fn run_sandboxed_with_bwrap(
             runtime.root
         )));
     }
-    if !Path::new(&runtime.prlimit).is_file() {
+    if runtime::USES_PRLIMIT && !Path::new(&runtime.prlimit).is_file() {
         return Err(PluginProcessError::SandboxUnavailable(format!(
             "resource limiter `{}` is unavailable",
             runtime.prlimit
@@ -745,7 +858,14 @@ fn run_sandboxed_with_bwrap(
     }
 
     let resolved_scope = resolve_mount_scope(&request.mount_scope)?;
+    #[cfg(target_os = "linux")]
     let mut command = build_bwrap_command(bwrap, runtime, request, &resolved_scope)?;
+    // Held until the program exits: its temporary files live here.
+    #[cfg(target_os = "macos")]
+    let scratch = super::PrivateOutput::create()?;
+    #[cfg(target_os = "macos")]
+    let mut command =
+        build_seatbelt_command(bwrap, runtime, request, &resolved_scope, scratch.path())?;
     command.stdin(if request.stdin.is_some() {
         Stdio::piped()
     } else {
@@ -762,6 +882,8 @@ fn run_sandboxed_with_bwrap(
             PluginProcessError::Io(error)
         }
     })?;
+    #[cfg(target_os = "macos")]
+    super::memory::watch(child.id(), ADDRESS_SPACE_LIMIT_BYTES);
 
     execute_monitored_child(&mut child, request, cancel)
 }

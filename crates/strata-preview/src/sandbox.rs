@@ -21,6 +21,8 @@ pub mod archive;
 pub mod archive_listing;
 pub mod browser;
 pub mod media;
+#[cfg(target_os = "macos")]
+mod memory;
 pub mod metadata;
 mod model;
 pub mod plugin_process;
@@ -28,6 +30,8 @@ pub mod plugin_process;
 pub mod quick_look;
 pub mod raw_metadata;
 pub mod runtime;
+#[cfg(target_os = "macos")]
+mod seatbelt;
 
 mod command;
 mod operation;
@@ -35,11 +39,13 @@ mod output;
 mod process;
 
 pub use browser::clear_preview_cache;
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 use command::polaris_gpu_available_at;
-#[cfg(any(test, feature = "rar"))]
+#[cfg(target_os = "linux")]
+use command::runtime_command;
+#[cfg(all(target_os = "linux", any(test, feature = "rar")))]
 use command::sandbox_input_path;
-use command::{SandboxCommand, runtime_command, sandbox_command};
+use command::{SandboxCommand, sandbox_command};
 pub use command::{gpu_devices, numbered_name, polaris_gpu_available, sandbox_tool};
 pub use operation::{
     CoverFormat, DocumentFormat, ImageRenderEdge, MediaPreviewBackend, PDF_PASSWORD_PROTECTED,
@@ -60,6 +66,7 @@ use process::{
 const WALL_TIME_LIMIT: Duration = Duration::from_secs(12);
 const ADDRESS_SPACE_LIMIT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 pub const FILE_SIZE_LIMIT_BYTES: u64 = 512 * 1024 * 1024;
+#[cfg(target_os = "linux")]
 const TEMPORARY_STORAGE_LIMIT_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_RASTER_INPUT_BYTES: u64 = 512 * 1024 * 1024;
 pub const MAX_ARCHIVE_COVER_INPUT_BYTES: u64 = 128 * 1024 * 1024;
@@ -243,7 +250,7 @@ fn spawn_sandboxed(request: &ParseRequest<'_>, output: &PrivateOutput) -> Result
     let running_executable = PathBuf::from(format!("/proc/{}/exe", std::process::id()));
     let executable =
         resolve_renderer_executable(&current_executable, &running_executable, output.path())?;
-    let bwrap = bubblewrap()?;
+    let bwrap = launcher()?;
     let devices = Vec::new();
     let mut command = SandboxCommand {
         bwrap: &bwrap,
@@ -255,7 +262,7 @@ fn spawn_sandboxed(request: &ParseRequest<'_>, output: &PrivateOutput) -> Result
         media_backend: request.media_backend,
         devices: &devices,
     }
-    .build();
+    .build()?;
     if let Some(secret) = secret {
         // Command duplicates only this child's stdin; concurrent spawns cannot inherit the secret.
         command.stdin(Stdio::from(fs::File::from(secret)));
@@ -503,8 +510,22 @@ fn parse_canonical(
     read_parse_output(request.operation, output.path())
 }
 
+/// A pipe already holding the secret, with its writing end closed; a password fits its buffer.
+#[cfg(target_os = "macos")]
+pub fn stage_secret_anon(secret: &[u8]) -> Result<rustix::fd::OwnedFd, String> {
+    let fail = |error: io::Error| format!("Unable to stage the preview secret: {error}");
+    let (read, write) = process::cloexec_pipe().map_err(fail)?;
+    // Longer than any accepted password, so the helper still refuses it, yet within the buffer.
+    let secret = &secret[..secret
+        .len()
+        .min(archive_listing::MAX_ARCHIVE_PASSWORD_BYTES + 1)];
+    let mut write = fs::File::from(write);
+    io::Write::write_all(&mut write, secret).map_err(fail)?;
+    Ok(read)
+}
+
 /// Secrets are staged only for a sandboxed renderer, which this system cannot start.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn stage_secret_anon(_secret: &[u8]) -> Result<rustix::fd::OwnedFd, String> {
     Err(no_sandbox_on_this_system())
 }
@@ -555,17 +576,26 @@ pub fn points_to_diagnostics(message: &str) -> bool {
     message.ends_with(with_diagnostics_pointer(String::new()).trim())
 }
 
-/// Bubblewrap, the only confinement Strata has for its helpers.
+/// What confines helpers: bubblewrap on Linux, Seatbelt's `sandbox-exec` on macOS.
 ///
-/// Off Linux nothing confines a helper, so every native parser stays unavailable rather than
-/// running unconfined (docs/macos-port.md, Phase 3).
-pub(crate) fn bubblewrap() -> Result<PathBuf, String> {
+/// Elsewhere nothing confines a helper, so every native parser stays unavailable rather than
+/// running unconfined.
+pub(crate) fn launcher() -> Result<PathBuf, String> {
     #[cfg(target_os = "linux")]
     let found = crate::trusted_command::resolve_unprivileged("bwrap")
         .map_err(|error| sandbox_unavailable(&error));
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
+    let found = Some(PathBuf::from(seatbelt::SANDBOX_EXEC))
+        .filter(|path| path.is_file())
+        .ok_or_else(no_sandbox_on_this_system);
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let found = Err(no_sandbox_on_this_system());
     found
+}
+
+/// Whether helpers can be confined here: bubblewrap is installed, or the system has Seatbelt.
+pub fn sandbox_available() -> bool {
+    launcher().is_ok()
 }
 
 /// Why a file only Strata's own parsers read is not previewed where they have no confinement.
@@ -588,6 +618,7 @@ pub(crate) fn sandbox_could_not_start() -> String {
     ))
 }
 
+#[cfg(target_os = "linux")]
 pub(crate) fn sandbox_worker_exited() -> String {
     with_diagnostics_pointer(crate::i18n::tr(
         "The sandbox worker exited before it was ready.",

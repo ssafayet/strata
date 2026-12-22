@@ -110,7 +110,12 @@ fn run_populates_rows_copies_report_reruns_and_cancels_on_close() {
             assert!(host.run_until(PATIENCE, |h| !h.app().settings_dialog.diagnostics.running));
             idle(&mut host);
 
-            let total: usize = GROUPS.iter().map(|(_, ids)| ids.len()).sum();
+            // The checks this platform runs, the update server among them.
+            let total = GROUPS
+                .iter()
+                .flat_map(|(_, ids)| ids.iter())
+                .filter(|id| checks::check_enabled(**id, true))
+                .count();
             let diag = &host.app().settings_dialog.diagnostics;
             assert!(
                 diag.results.len() == total
@@ -125,8 +130,18 @@ fn run_populates_rows_copies_report_reruns_and_cancels_on_close() {
                 sb.status == Status::Problem
                     && sb.finding == Finding::BubblewrapMissing
                     && sb.detail.as_deref() == Some("bwrap: not found")
-                    && diag.results[&CheckId::Gvfs].status == Status::Passed
-                    && diag.results[&CheckId::Workers].finding == Finding::NotRun
+            );
+            // macOS has neither GVfs nor pooled workers, so it shows no rows for them.
+            let linux_rows = !cfg!(target_os = "macos");
+            assert_eq!(
+                diag.results.get(&CheckId::Gvfs).map(|check| check.status),
+                linux_rows.then_some(Status::Passed)
+            );
+            assert_eq!(
+                diag.results
+                    .get(&CheckId::Workers)
+                    .map(|check| check.finding.clone()),
+                linux_rows.then_some(Finding::NotRun)
             );
 
             // Copy report feedback persists within 1.5s then resets.
@@ -215,7 +230,12 @@ fn diagnostics_omits_update_server_when_updater_is_disabled() {
             assert!(host.run_until(PATIENCE, |h| !h.app().settings_dialog.diagnostics.running));
             idle(&mut host);
 
-            let total: usize = GROUPS.iter().map(|(_, ids)| ids.len()).sum();
+            // The checks this platform runs, the update server among them.
+            let total = GROUPS
+                .iter()
+                .flat_map(|(_, ids)| ids.iter())
+                .filter(|id| checks::check_enabled(**id, true))
+                .count();
             let diag = &host.app().settings_dialog.diagnostics;
             assert!(
                 diag.results.len() == total - 1
@@ -291,14 +311,19 @@ fn install_hints_evaluators_audio_mtp_i18n_and_network_checks() {
 
     let existing = std::env::current_exe().unwrap();
     assert_eq!(
-        checks::preview_sandbox(false, &existing, || Ok(())).finding,
+        checks::preview_sandbox(false, Some(&existing), || Ok(())).finding,
         Finding::BubblewrapMissing
     );
     assert_eq!(
-        checks::preview_sandbox(true, Path::new("/nonexistent/prlimit"), || Ok(())).finding,
+        checks::preview_sandbox(true, Some(Path::new("/nonexistent/prlimit")), || Ok(())).finding,
         Finding::PrlimitMissing {
             path: "/nonexistent/prlimit".into()
         }
+    );
+    // Where Strata limits helpers itself, there is no prlimit to find.
+    assert_eq!(
+        checks::preview_sandbox(true, None, || Ok(())).finding,
+        Finding::SandboxWorks
     );
     assert_eq!(
         checks::workers(|| WorkerSupport::LandlockUnavailable, || Ok(())).finding,

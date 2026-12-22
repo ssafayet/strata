@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 
-//! Still images from Quick Look, on macOS. Strata's own parsers need the Linux sandbox; Quick
-//! Look renders in Apple's sandboxed generators, outside Strata's process, and covers images,
-//! camera RAW, PDFs (their first page), video frames, and documents.
+//! Still images and video frames from Quick Look, on macOS. Quick Look decodes in Apple's
+//! sandboxed generators, outside Strata's process, and reads every format macOS does (HEIC and
+//! camera RAW among them), which Strata's own decoders would need extra libraries for. Documents,
+//! PDFs, and covers go to Strata's parsers in the Seatbelt sandbox, as on Linux.
 
 use std::{
     path::Path,
@@ -27,13 +28,9 @@ pub(super) fn render(
         ParseOperation::ThumbnailImage
         | ParseOperation::ThumbnailRaw
         | ParseOperation::ThumbnailPdf
-        | ParseOperation::ThumbnailVideo
-        | ParseOperation::ThumbnailCover(_) => THUMBNAIL_EDGE,
-        ParseOperation::PreviewImage
-        | ParseOperation::PreviewRaw
-        | ParseOperation::PreviewCover(_) => ImageRenderEdge::DEFAULT,
+        | ParseOperation::ThumbnailVideo => THUMBNAIL_EDGE,
+        ParseOperation::PreviewImage | ParseOperation::PreviewRaw => ImageRenderEdge::DEFAULT,
         ParseOperation::PreviewImageAt(edge) => edge.get(),
-        ParseOperation::PreviewPdf(size) => size.width.max(size.height).unsigned_abs(),
         _ => return None,
     };
     let image = matches!(
@@ -45,7 +42,6 @@ pub(super) fn render(
     Some(png(input, edge, cancellation).map(|data| ParseOutput {
         data,
         page: 0,
-        // Quick Look draws only a document's first page.
         pages: 1,
         source_size: image.then(|| pixel_size(input)).flatten(),
         text_layer: None,

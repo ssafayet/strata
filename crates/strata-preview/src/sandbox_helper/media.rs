@@ -8,9 +8,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(not(target_os = "macos"))]
+use crate::sandbox::runtime;
 use crate::{
     media::{self, AUDIO_BYTES, FRAME_TIMEOUT, Frame, Header, TimedReader},
-    sandbox::{Cancellation, MediaPreviewBackend, gpu_devices, numbered_name, runtime},
+    sandbox::{Cancellation, MediaPreviewBackend, gpu_devices, numbered_name},
     services::MediaPreviewSize,
 };
 
@@ -307,6 +309,22 @@ fn metadata(
     })
 }
 
+/// A command that runs the program its arguments name next under `limits`, `prlimit`'s own.
+#[cfg(not(target_os = "macos"))]
+fn limited(limits: &[&str]) -> Command {
+    let mut command = Command::new(&runtime::current().prlimit);
+    command.args(limits).arg("--");
+    command
+}
+
+/// macOS has no `prlimit`; Strata sets the limits itself, then runs the program.
+#[cfg(target_os = "macos")]
+fn limited(limits: &[&str]) -> Command {
+    let limits: Vec<String> = limits.iter().map(|limit| (*limit).to_owned()).collect();
+    let executable = std::env::current_exe().unwrap_or_else(|_| "strata".into());
+    super::limits::command(&executable, &limits)
+}
+
 pub(super) fn lower_background_priority(operation: &str) {
     if matches!(operation, "audio-peaks" | "video-storyboard") {
         let priority = rustix::process::getpriority_process(None).unwrap_or(0);
@@ -315,14 +333,13 @@ pub(super) fn lower_background_priority(operation: &str) {
 }
 
 fn ffmpeg_command(backend: &Backend) -> Command {
-    let mut command = Command::new(&runtime::current().prlimit);
-    command.arg("--core=0");
+    let mut limits = vec!["--core=0"];
     // GPU drivers reserve sparse memfds and large virtual ranges.
     if *backend == Backend::Software {
-        command.args(["--fsize=536870912", "--as=2147483648"]);
+        limits.extend(["--fsize=536870912", "--as=2147483648"]);
     }
+    let mut command = limited(&limits);
     command.args([
-        "--",
         "ffmpeg",
         "-nostdin",
         "-v",
