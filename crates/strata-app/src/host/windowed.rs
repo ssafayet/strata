@@ -139,7 +139,7 @@ fn notify() {
 }
 
 /// The browser window `id`'s handle, while it is open.
-pub(super) fn handle_of(id: u64) -> Option<AppHandle<App>> {
+pub(crate) fn handle_of(id: u64) -> Option<AppHandle<App>> {
     let windows = WINDOWS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

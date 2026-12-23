@@ -58,6 +58,22 @@ again. Dispatch itself stays GLib's: the UI thread calls `MainContext::iteration
 
 If glib-rs binds `query` with a safe poll, this exception should be removed.
 
+### macOS drag-out
+
+Location: `crates/strata-platform/src/drag_out.rs::macos::retain`
+
+Reason: a drag Strata follows inside its window becomes a macOS drag when it leaves the
+window, through Rune's AppKit drag session (`rune_transfer::drag_out::macos::begin_in`).
+That function takes the window's content view as a retained `NSView`, and
+`raw-window-handle` gives the view only as a pointer. Retaining it is the one unsafe
+operation.
+
+`begin_in` calls `retain` synchronously on the main thread, inside the drag handler of the
+window that owns the view, so the view is alive; a null pointer gives `None`, and the drag
+reports `Cancelled`. The retain is balanced when `Retained` drops.
+
+If Rune lets a drag handler start a drag-out itself, this exception should be removed.
+
 ### Platform transfer and drag-and-drop shims
 
 Locations:

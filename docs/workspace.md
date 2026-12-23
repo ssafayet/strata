@@ -28,10 +28,12 @@ stack live in layered crates under `crates/`.
 `strata-preview`, and bans `gtk4`, `gdk4`, `gdk4-wayland`, `gdk4-x11`, `sourceview5`, `gstreamer`,
 and `gstreamer-app` workspace-wide:
 
-- **Rune is pinned once.** `rune`, `rune-kit`, and `rune-fx` pin one git rev in the root
-  `Cargo.toml`. Move them together in a dedicated change.
+- **Rune is pinned once.** `rune`, `rune-kit`, `rune-fx`, `rune-highlights`, `rune-transfer`,
+  and `rune-objc` pin one git rev in the root `Cargo.toml`. Move them together in a dedicated change.
 - **`strata-platform` depends on `rune` alone** (never on `rune-kit`, `strata-kit`, or any
-  shared crate), carries no Strata names in its API, and gates each shim behind its own cargo
+  shared crate), except its macOS `drag-out` shim, which reaches Rune's AppKit drag session
+  through `rune-transfer` and `rune-objc` at the same pinned rev. It carries no Strata names in
+  its API, and gates each shim behind its own cargo
   feature (`mise run compile-features` verifies each feature in isolation).
 - **`strata-components` never depends on `strata-platform` or a shared crate other than the
   pure-data `strata-plugin-ir`.** Components

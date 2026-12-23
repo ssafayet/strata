@@ -12,6 +12,8 @@
 pub mod clipboard;
 #[cfg(feature = "dnd")]
 pub mod dnd;
+#[cfg(feature = "drag-out")]
+pub mod drag_out;
 #[cfg(feature = "foreign-parent")]
 pub mod foreign_parent;
 #[cfg(feature = "glib-bridge")]

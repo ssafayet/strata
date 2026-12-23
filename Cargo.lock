@@ -2899,6 +2899,7 @@ source = "git+https://github.com/anomalyco/rune?rev=13c3fb5fa7fa2832750038710c40
 dependencies = [
  "js-sys",
  "libc",
+ "rune-codecs",
  "rune-core",
  "rune-image",
  "rune-json",
@@ -3651,6 +3652,8 @@ dependencies = [
  "glib",
  "libc",
  "rune",
+ "rune-objc",
+ "rune-transfer",
  "serde",
  "serde_json",
  "strata-test-peer",

@@ -137,7 +137,7 @@ Unsupported on macOS, each with an existing fallback:
 
 | Area | On macOS |
 | --- | --- |
-| Clipboard, drag and drop | Rune's NSPasteboard clipboard and its AppKit drops and drags; the Wayland shims stay Linux-only |
+| Clipboard, drag and drop | Rune's NSPasteboard clipboard and its AppKit drops. Inside the window Strata follows a drag itself; one that leaves the window becomes a macOS drag of its local files (`strata-platform`'s `drag-out` shim over Rune's AppKit session), so Finder, the desktop, and other apps take them, copied or moved as the drag allows, and it can land back in Strata. The Wayland and X11 shims stay Linux-only |
 | Strata's own files | Settings in `~/Library/Application Support/Strata`, state and data under it, caches in `~/Library/Caches/Strata`. A set `XDG_*_HOME` still wins |
 | APFS, HFS+ | Mount profiles with UTF-8 names; swaps in place through `renamex_np` |
 | Hidden entries | Entries with `UF_HIDDEN` (`chflags hidden`) are hidden like dotfiles, in listings and search |

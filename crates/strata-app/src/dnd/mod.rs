@@ -30,6 +30,7 @@ use crate::{
 pub(crate) mod adapter;
 mod content;
 mod drag;
+mod handoff;
 mod icon;
 pub(crate) mod policy;
 mod registry;
