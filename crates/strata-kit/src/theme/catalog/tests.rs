@@ -9,14 +9,14 @@ use crate::theme::colors::Key;
 #[test]
 fn bundled_catalog_is_sorted_complete_accessible_and_validates_ids() {
     let themes = bundled();
-    assert_eq!(themes.len(), 95);
+    assert_eq!(themes.len(), 97);
     assert_eq!(
         themes
             .iter()
             .map(|t| t.id.as_str())
             .collect::<BTreeSet<_>>()
             .len(),
-        95
+        97
     );
     let names: Vec<_> = themes.iter().map(|t| t.name.to_lowercase()).collect();
     assert!(names.windows(2).all(|w| w[0] <= w[1]));

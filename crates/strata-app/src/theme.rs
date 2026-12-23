@@ -72,6 +72,7 @@ const SYSTEM_THEME_PAIRS: &[(&str, &str)] = &[
         "gruvbox-material-light-medium",
     ),
     ("horizon-dark", "horizon-light"),
+    ("macos-dark", "macos-light"),
     ("material-darker", "material-lighter"),
     ("neovim-dark", "neovim-light"),
     ("nord", "nord-light"),
