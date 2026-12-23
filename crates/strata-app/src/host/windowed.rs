@@ -85,7 +85,9 @@ static WINDOW_PRESENTED: AtomicBool = AtomicBool::new(false);
 #[cfg(target_os = "macos")]
 fn files_opened(app: &mut App, paths: &[std::path::PathBuf], _: &mut Tx) {
     let mut openings = application::openings_for_files(paths).into_iter();
-    if !WINDOW_PRESENTED.load(Ordering::Relaxed) {
+    // A parked window opens the first of them, and shows again.
+    let parked = super::parking::is_parked(app);
+    if parked || !WINDOW_PRESENTED.load(Ordering::Relaxed) {
         match openings.next() {
             Some(application::Opening::Argument(location)) => {
                 application::open_argument(app, location)
@@ -98,6 +100,9 @@ fn files_opened(app: &mut App, paths: &[std::path::PathBuf], _: &mut Tx) {
     }
     application::queue_openings(openings);
     let _ = open_asked(app);
+    if parked {
+        super::parking::unpark(app);
+    }
 }
 
 fn note_window_presented(tx: &mut Tx) {
@@ -316,6 +321,9 @@ fn on_rest(app: &mut App, _: &mut Tx) -> bool {
 fn on_close_request(app: &mut App, _: &mut Tx) -> CloseResponse {
     let last = is_last_window(shell::window_id(app));
     let Some(refusal) = close_guard::refusal(app, last) else {
+        if super::parking::park(app) {
+            return CloseResponse::Defer;
+        }
         return CloseResponse::Close;
     };
     close_guard::tell(app, refusal);
@@ -476,7 +484,9 @@ fn window(mut launch: WindowLaunch) -> rune::App<App> {
     #[cfg(target_os = "macos")]
     let app = app.titlebar(rune::Titlebar::new(INITIAL_TITLEBAR_HEIGHT));
     #[cfg(target_os = "macos")]
-    let app = crate::menu_bar::install(app).on_open_files(files_opened);
+    let app = crate::menu_bar::install(app)
+        .on_open_files(files_opened)
+        .on_reopen(super::parking::reopened);
     let handle = app.handle();
     // A window whose app's handle has the token is created with it.
     if let Some(token) = activation_token.filter(|token| !token.is_empty()) {

@@ -60,6 +60,9 @@ pub(crate) fn close_window(app: &mut App, tx: &mut Tx) {
         close_guard::tell(app, refusal);
         return;
     }
+    if crate::host::parking::park(app) {
+        return;
+    }
     #[cfg(test)]
     {
         app.window.close_requested = true;

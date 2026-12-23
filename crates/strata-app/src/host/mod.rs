@@ -10,6 +10,7 @@ pub(crate) mod floating;
 mod monitor;
 #[cfg(any(test, feature = "qa"))]
 pub(crate) mod offscreen;
+pub(crate) mod parking;
 pub(crate) mod portal;
 pub(crate) mod queues;
 pub(crate) mod windowed;

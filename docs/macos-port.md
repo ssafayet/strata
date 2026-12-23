@@ -148,7 +148,7 @@ Unsupported on macOS, each with an existing fallback:
 | Volumes | Rows for the shown mounts in `/Volumes` (GIO lists none); eject runs `diskutil eject`, or `diskutil unmount` for a share |
 | Menu bar | Settings, File, Go, and View menus run Strata's commands, with their shortcuts |
 | Keys | Command is the primary modifier; labels use ⌘⌥⇧⌃ |
-| Window | Traffic lights over the header; the theme follows the system appearance |
+| Window | Traffic lights over the header; the theme follows the system appearance. **File ▸ New Window** (⌘N) opens one at the folder shown. Closing the last window parks it, hidden, and Strata keeps running, as Mac apps do: clicking the Dock icon or opening a folder from Finder shows it again, and Quit ends Strata |
 | Thumbnails, previews | Quick Look (`qlmanage -t`) for images, camera RAW, covers, and a PDF's first page, held from file operations like the sandbox's renders; `sips` reads an image's size |
 | Restore, undo trash | Strata records where each item it trashes came from (with the item's inode) under its data folder; Restore and undo read those records |
 | Terminal | With no terminal on `PATH`, folders and scripts open in Terminal |
