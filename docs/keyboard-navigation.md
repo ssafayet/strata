@@ -19,6 +19,10 @@ for the full rules.
 
 ## Browser tabs
 
+**Ctrl+N** (⌘N on macOS) opens a new window at the active location, or at Home when no
+folder is shown; in 10xer mode **Ctrl+N** shows or hides the sidebar instead, and on macOS
+**File ▸ New Window** opens one in either mode.
+
 In regular and 10xer modes, **Ctrl+T** opens a tab at the active location,
 **Ctrl+W** closes the active tab, and **Ctrl+Tab / Ctrl+Shift+Tab** cycles tabs.
 **Ctrl+Shift+T** reopens the last closed tab at its previous location and position.

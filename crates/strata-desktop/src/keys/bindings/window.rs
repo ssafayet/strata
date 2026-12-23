@@ -95,6 +95,8 @@ catalog! {
         // The 10xer map gives these keys to other commands or leaves them out.
         ADD_TO_SHELF: Command "add_to_shelf" = Binding::ctrl_shift(Key::s);
         DUPLICATE: Command "duplicate" = Binding::ctrl(Key::d);
+        // 10xer keeps Ctrl+N for the sidebar.
+        NEW_WINDOW: Command "new_window" = Binding::ctrl(Key::n);
         COPY_PATH: Command "copy_path" = Binding::plain(Key::y);
         PIN: Command "pin" = Binding::plain(Key::p);
         JUMP_TO_FOLDER: Command "jump_to_folder" = Binding::ctrl_shift(Key::k);

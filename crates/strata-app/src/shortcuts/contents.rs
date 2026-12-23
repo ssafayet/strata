@@ -380,6 +380,7 @@ const DEFAULT_TOOLS: &[Shortcut] = &[
         "Open containing folder (global search)",
     ),
     row(One(LOCATION.shown()), "Edit the location"),
+    row(One(NEW_WINDOW.shown()), "Open a new window"),
     row(One(TAB_NEW.shown()), "New tab"),
     row(One(TAB_CLOSE.shown()), "Close the active tab"),
     row(One(TAB_REOPEN.shown()), "Reopen the last closed tab"),

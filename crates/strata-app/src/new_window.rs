@@ -2,17 +2,21 @@
 
 use rune::{El, Tx};
 use strata_core::model::FileEntry;
-use strata_desktop::keys::{Modifiers, bindings::OPEN_IN_NEW_WINDOW};
+use strata_core::model::Location;
+use strata_desktop::keys::{
+    Modifiers,
+    bindings::{NEW_WINDOW, OPEN_IN_NEW_WINDOW},
+};
 
 use crate::{
     App, application,
     commands::{self, Action, Call, Keys, On, Outcome, Situation, Stage},
-    menus,
+    menus, shell,
     slots::{Frame, Part, Place, Scope, Setup},
     tab_strip::open::{Focused, focused, from_the_listing},
 };
 
-/// The part that registers `open-in-window`; it draws nothing.
+/// The part that registers `new-window` and `open-in-window`; it draws nothing.
 pub(crate) struct NewWindow;
 
 fn nothing(_: &App, _: &mut Frame<'_, App>) -> Option<El> {
@@ -22,7 +26,7 @@ fn nothing(_: &App, _: &mut Frame<'_, App>) -> Option<El> {
 impl Part for NewWindow {
     const PLACE: Place<App> = Place::Overlays(nothing);
     const SCOPE: Scope = Scope::Window;
-    const COMMANDS: &'static [Action<App>] = &[OPEN_IN_WINDOW];
+    const COMMANDS: &'static [Action<App>] = &[NEW_WINDOW_HERE, OPEN_IN_WINDOW];
 
     fn new(_: &Setup<'_>) -> Self {
         Self
@@ -82,6 +86,27 @@ fn open_focused(app: &mut App, tx: &mut Tx) -> Outcome {
         }
     }
 }
+
+/// A new window at the folder shown, or at Home when none is.
+fn new_window(app: &mut App, _: &Call<'_>, _: &mut Tx) -> Outcome {
+    if app.browser.is_chooser_mode() {
+        return Outcome::Declined;
+    }
+    let location = app
+        .browser
+        .active_location()
+        .unwrap_or_else(|| Location::local(crate::launch::home_directory()));
+    application::ask_for_window(location);
+    Outcome::Ran
+}
+
+/// The default keymap's key; 10xer keeps Ctrl+N for the sidebar. The menu runs it in both.
+pub(crate) const NEW_WINDOW_HERE: Action<App> = Action::new("new-window", new_window)
+    .command(NEW_WINDOW)
+    .keys(&[
+        Keys::at(Stage::TabStrip, &[NEW_WINDOW.ignoring(Modifiers::empty())])
+            .when(|app, _| !shell::preferences(app).tenxer_mode),
+    ]);
 
 pub(crate) const OPEN_IN_WINDOW: Action<App> = Action::new("open-in-window", opened)
     .command(OPEN_IN_NEW_WINDOW)

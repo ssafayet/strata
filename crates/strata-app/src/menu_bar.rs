@@ -46,6 +46,7 @@ const VIEW: Option<&str> = Some("View");
 /// The items in their menus' order; `None` is the application menu.
 pub(crate) const ENTRIES: &[Entry] = &[
     entry(None, "settings", "Settings…", Some("mod+comma")),
+    entry(FILE, "new-window", "New Window", Some("mod+n")),
     entry(FILE, "tab-new", "New Tab", Some("mod+t")),
     entry(FILE, "new-folder", "New Folder", Some("mod+shift+n")),
     entry(FILE, "properties", "Properties", Some("alt+enter")),
