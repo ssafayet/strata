@@ -48,6 +48,7 @@ pub(crate) use devices::unlock_argument;
 pub(crate) use drops::spring_open;
 pub(crate) use keys::restore_focus;
 pub(crate) use menu::open_focused as open_focused_context_menu;
+pub(crate) use places::{HAS_NETWORK_BROWSING, recent_backend_supported};
 pub(crate) use plugins::resolve_plugin_uri;
 pub(crate) use width::toggle_face;
 

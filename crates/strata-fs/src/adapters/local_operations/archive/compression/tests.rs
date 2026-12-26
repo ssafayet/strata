@@ -31,8 +31,8 @@ use std::{
 };
 
 const HOLD_LIMIT: Duration = Duration::from_secs(30);
-const NFS_SUPER_MAGIC: rustix::fs::FsWord = 0x6969;
-const TMPFS_MAGIC: rustix::fs::FsWord = 0x0102_1994;
+const NFS_SUPER_MAGIC: crate::sys::FsWord = 0x6969;
+const TMPFS_MAGIC: crate::sys::FsWord = 0x0102_1994;
 
 type Staged = Result<(String, Option<ReplacedOriginal>, Option<PlacedSnapshot>), ArchiveError>;
 type Compressed = Result<(String, Option<ReplacedOriginal>), ArchiveError>;

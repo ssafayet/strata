@@ -403,10 +403,12 @@ fn build_deep_dir(
     depth: usize,
     component: &str,
 ) -> Result<std::os::fd::OwnedFd, Box<dyn Error>> {
-    use rustix::fs::{Mode, OFlags, mkdirat, open, openat};
+    use rustix::fs::{Mode, OFlags, mkdirat};
+
+    use crate::sys::{open, openat};
     let mut current = open(
         base,
-        OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
         Mode::empty(),
     )?;
     for index in 0..depth {
@@ -415,7 +417,7 @@ fn build_deep_dir(
         current = openat(
             &current,
             &name,
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
             Mode::empty(),
         )?;
     }
@@ -727,5 +729,22 @@ fn staging_creation_uses_private_mode_and_verifies_identity() -> Result<(), Box<
         let owner_dest = ExtractionDestination::open(owner_root.path())?;
         assert_eq!(owner_dest.create_staging().is_ok(), accepted);
     }
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+#[test]
+fn without_procfs_the_umask_is_read_from_a_probe_folder_that_is_removed()
+-> Result<(), Box<dyn Error>> {
+    let dir = tempfile::tempdir()?;
+    // A child inherits Strata's umask, and the shell prints it.
+    let shell = std::process::Command::new("/bin/sh")
+        .args(["-c", "umask"])
+        .output()?;
+    let expected = u32::from_str_radix(String::from_utf8(shell.stdout)?.trim(), 8)?;
+    assert_eq!(super::umask_in(dir.path()), Some(expected));
+    assert_eq!(super::process_umask(), expected);
+    assert_eq!(std::fs::read_dir(dir.path())?.count(), 0);
+    assert_eq!(super::umask_in(&dir.path().join("missing")), None);
     Ok(())
 }

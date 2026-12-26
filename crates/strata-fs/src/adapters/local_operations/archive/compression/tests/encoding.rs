@@ -408,7 +408,7 @@ fn open_archive_source_clears_nonblock_on_regular_files_and_rejects_fifos_withou
     file.read_to_end(&mut contents)?;
     assert_eq!(contents, b"hello");
 
-    rustix::fs::mkfifoat(
+    crate::sys::mkfifoat(
         &parent,
         "direct.fifo",
         rustix::fs::Mode::from_bits_truncate(0o600),
@@ -433,7 +433,7 @@ fn open_archive_source_clears_nonblock_on_regular_files_and_rejects_fifos_withou
                 0,
                 Box::new(move || {
                     fs::remove_file(&swap_path).expect("remove regular file");
-                    rustix::fs::mkfifoat(
+                    crate::sys::mkfifoat(
                         rustix::fs::CWD,
                         &swap_path,
                         rustix::fs::Mode::from_bits_truncate(0o600),

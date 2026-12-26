@@ -79,7 +79,7 @@ fn symlink_kind_and_mode(
         return (EntryKind::SymbolicLink, MetadataValue::Unknown);
     };
     let raw_mode = metadata.mode();
-    let target_type = rustix::fs::FileType::from_raw_mode(raw_mode);
+    let target_type = crate::sys::file_type(raw_mode);
     (
         link_target_kind(Some(target_type)),
         MetadataValue::Known(raw_mode),

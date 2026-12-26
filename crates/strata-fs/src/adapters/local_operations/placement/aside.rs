@@ -203,7 +203,7 @@ pub(in crate::adapters::local_operations) fn open_beneath(
     native_fs::retry_local_open(|| {
         fs.open_at(
             at(dir, relative.as_os_str()),
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
             Mode::empty(),
             Some(
                 ResolveFlags::BENEATH

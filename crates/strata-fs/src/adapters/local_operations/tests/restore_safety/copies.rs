@@ -13,12 +13,11 @@ fn restore_copies_special_files_metadata_substitution_and_partial_cleanup()
     let _serial = serial()?;
     let fx = RestoreFixture::new(true)?;
     symlink("missing", fx.source.join("link"))?;
-    rustix::fs::mknodat(
+    crate::sys::mknodat(
         rustix::fs::CWD,
         fx.source.join("fifo"),
         rustix::fs::FileType::Fifo,
         rustix::fs::Mode::from_raw_mode(0o600),
-        0,
     )?;
     fs::set_permissions(fx.source.join("fifo"), fs::Permissions::from_mode(0o640))?;
     let (mtime, atime) = (

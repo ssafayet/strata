@@ -56,7 +56,8 @@ impl MountType {
             (Family::Fat | Family::Fuse | Family::Smb, _) | (_, "vboxsf") => InodeNumbers::Renewed,
             (
                 Family::Other,
-                "9p" | "virtiofs" | "ecryptfs" | "ceph" | "hfs" | "hfsplus" | "ntfs" | "ramfs",
+                "9p" | "virtiofs" | "ecryptfs" | "ceph" | "hfs" | "hfsplus" | "ntfs" | "ramfs"
+                | "apfs",
             ) => InodeNumbers::Kept,
             (Family::Other, _) => InodeNumbers::Unknown,
             _ => InodeNumbers::Kept,
@@ -168,8 +169,8 @@ impl MountType {
             // udisks mounts ntfs-3g with `windows_names`, which mountinfo hides.
             ("fuseblk", Some("ntfs")) => NameProfile::windows(Reserved::Full, NameEncoding::Utf8),
             ("fuseblk", _) => NameProfile::windows(Reserved::Bare, NameEncoding::Utf8).learning(),
-            ("cifs" | "smb3", _) if self.smb_posix() => NameProfile::smb_posix(bytes),
-            ("cifs" | "smb3", _) => NameProfile {
+            ("cifs" | "smb3" | "smbfs", _) if self.smb_posix() => NameProfile::smb_posix(bytes),
+            ("cifs" | "smb3" | "smbfs", _) => NameProfile {
                 encoding: if has("nocase") {
                     NameEncoding::Utf8Bmp
                 } else {
@@ -185,7 +186,12 @@ impl MountType {
                 ..NameProfile::smb(bytes)
             },
             // Counted in UTF-16 units like the Windows formats, without their rules.
-            ("hfsplus", _) => NameProfile {
+            // APFS takes any character but `/`, and only names that are UTF-8.
+            ("apfs", _) => NameProfile {
+                encoding: NameEncoding::Utf8,
+                ..NameProfile::posix(bytes)
+            },
+            ("hfsplus" | "hfs", _) => NameProfile {
                 rules: NameRules::Posix,
                 strip: Strip::None,
                 ..NameProfile::windows(Reserved::None, NameEncoding::Utf8)
@@ -361,7 +367,7 @@ pub fn family(fs_type: &str) -> Family {
         "ntfs3" => Family::Ntfs3,
         "nfs" => Family::Nfs,
         "nfs4" => Family::Nfs4,
-        "cifs" | "smb3" => Family::Smb,
+        "cifs" | "smb3" | "smbfs" => Family::Smb,
         "fuse" | "fuseblk" => Family::Fuse,
         fs_type if fs_type.starts_with("fuse.") => Family::Fuse,
         _ => Family::Other,
@@ -398,6 +404,15 @@ pub(super) fn mountinfo_for_test() -> Option<String> {
         .clone()
 }
 
+/// This system's mount table in `/proc/self/mountinfo`'s format, ignoring test overrides.
+pub(crate) fn read_host_mountinfo() -> std::io::Result<Vec<u8>> {
+    #[cfg(target_os = "linux")]
+    let mountinfo = std::fs::read("/proc/self/mountinfo");
+    #[cfg(target_os = "macos")]
+    let mountinfo = super::mount_watch::macos::mountinfo();
+    mountinfo
+}
+
 impl MountTable {
     pub(crate) fn current() -> Self {
         crate::util::ui_thread::assert_off();
@@ -405,7 +420,7 @@ impl MountTable {
         if let Some(mountinfo) = mountinfo_for_test() {
             return Self::parse(mountinfo);
         }
-        std::fs::read("/proc/self/mountinfo")
+        read_host_mountinfo()
             .map(Self::parse)
             .unwrap_or_else(|_| Self::parse(b""))
     }
@@ -498,6 +513,28 @@ impl MountTable {
             .iter()
             .filter(|entry| entry.mount_type.is_network_share())
             .map(|entry| entry.site.point.as_path())
+    }
+
+    /// The volumes macOS shows: mounts in `/Volumes` it does not hide (`nobrowse`), each with
+    /// its device and whether it is a network share.
+    pub fn browsable_volumes(&self) -> impl Iterator<Item = (&Path, Option<&Path>, bool)> {
+        self.entries
+            .iter()
+            .filter(|entry| entry.site.point.parent() == Some(Path::new("/Volumes")))
+            .filter(|entry| {
+                !entry
+                    .mount_type
+                    .super_options
+                    .split(',')
+                    .any(|option| option == "nobrowse")
+            })
+            .map(|entry| {
+                (
+                    entry.site.point.as_path(),
+                    entry.source.as_deref(),
+                    entry.mount_type.is_network_share(),
+                )
+            })
     }
 
     pub fn has_mount_inside(&self, directory: &Path) -> bool {

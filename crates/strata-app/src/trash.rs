@@ -372,16 +372,14 @@ fn focus_button(app: &mut App, suffix: &str, tx: &mut Tx) -> Outcome {
 }
 
 fn is_trash(location: &Location) -> bool {
-    location
-        .uri_value()
-        .is_some_and(|uri| uri.starts_with("trash:"))
+    location.is_in_trash()
 }
 
 fn can_remove(location: &Location) -> bool {
     let trash_item = || {
         location
             .parent()
-            .is_some_and(|parent| parent.uri_value() == Some("trash:///"))
+            .is_some_and(|parent| parent.is_trash_root())
     };
     !is_trash(location) || trash_item()
 }

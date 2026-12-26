@@ -124,8 +124,29 @@ pub(super) const GROUPS: [(Group, &[CheckId]); 4] = [
     ),
 ];
 
+/// What macOS does without: Linux's desktop services, Landlock's pooled workers, and the tools
+/// whose work Quick Look does there.
+const LINUX_ONLY: [CheckId; 15] = [
+    CheckId::Workers,
+    CheckId::VideoThumbnails,
+    CheckId::RawPhotos,
+    CheckId::AppImageIcons,
+    CheckId::Gvfs,
+    CheckId::Sftp,
+    CheckId::Smb,
+    CheckId::Ftp,
+    CheckId::WebDav,
+    CheckId::Mtp,
+    CheckId::Afc,
+    CheckId::Cameras,
+    CheckId::Drives,
+    CheckId::Portal,
+    CheckId::SecretService,
+];
+
 pub(super) fn check_enabled(id: CheckId, updater_enabled: bool) -> bool {
-    updater_enabled || id != CheckId::UpdateServer
+    let applies = !(cfg!(target_os = "macos") && LINUX_ONLY.contains(&id));
+    applies && (updater_enabled || id != CheckId::UpdateServer)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -356,16 +377,17 @@ const PORTAL_NAME: &str = "org.freedesktop.portal.Desktop";
 const SECRETS_NAME: &str = "org.freedesktop.secrets";
 const LOW_WATCH_LIMIT: u64 = 8192;
 
+/// `prlimit` is `None` where Strata limits helpers itself (macOS).
 pub(super) fn preview_sandbox(
     bubblewrap: bool,
-    prlimit: &Path,
+    prlimit: Option<&Path>,
     render: impl FnOnce() -> Result<(), String>,
 ) -> Check {
     let id = CheckId::Sandbox;
     if !bubblewrap {
         return Check::problem(id, Finding::BubblewrapMissing).fixed_by(packages::BUBBLEWRAP);
     }
-    if !prlimit.is_file() {
+    if let Some(prlimit) = prlimit.filter(|prlimit| !prlimit.is_file()) {
         return Check::problem(
             id,
             Finding::PrlimitMissing {

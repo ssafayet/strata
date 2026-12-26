@@ -1461,7 +1461,7 @@ pub(crate) fn entry_supports_quick_preview(entry: &FileEntry) -> bool {
     }
     !matches!(content, PreviewContent::Unsupported)
         || uncertain
-        || gio::content_type_is_a(&content_type, "text/plain")
+        || strata_preview::content_type::is_a(&content_type, "text/plain")
         || strata_fs::services::has_plain_text_extension(&entry.native_name)
         || strata_fs::services::is_extensionless_dotfile(&entry.native_name)
 }

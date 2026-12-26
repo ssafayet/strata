@@ -58,6 +58,22 @@ again. Dispatch itself stays GLib's: the UI thread calls `MainContext::iteration
 
 If glib-rs binds `query` with a safe poll, this exception should be removed.
 
+### macOS drag-out
+
+Location: `crates/strata-platform/src/drag_out.rs::macos::retain`
+
+Reason: a drag Strata follows inside its window becomes a macOS drag when it leaves the
+window, through Rune's AppKit drag session (`rune_transfer::drag_out::macos::begin_in`).
+That function takes the window's content view as a retained `NSView`, and
+`raw-window-handle` gives the view only as a pointer. Retaining it is the one unsafe
+operation.
+
+`begin_in` calls `retain` synchronously on the main thread, inside the drag handler of the
+window that owns the view, so the view is alive; a null pointer gives `None`, and the drag
+reports `Cancelled`. The retain is balanced when `Retained` drops.
+
+If Rune lets a drag handler start a drag-out itself, this exception should be removed.
+
 ### Platform transfer and drag-and-drop shims
 
 Locations:
@@ -216,6 +232,12 @@ task-count check.
 Location: `crates/strata-preview/src/sandbox_helper/archive_rar.rs`
 
 Reason: `unrar`'s safe wrapper cannot stream member bytes without writing to disk, so the sandboxed extraction helper calls `unrar_sys` directly. FFI is confined to the sandboxed helper child process, a compile-time `offset_of!` assertion guards `HeaderDataEx`'s field layout against `unrar_sys` struct packing changes, and `Archive::drop` closes handles only after all synchronous callbacks have returned.
+
+### Sandboxed helpers' memory on macOS
+
+Location: `crates/strata-preview/src/sandbox/memory.rs::{list_group,footprint}`
+
+Reason: macOS does not enforce `RLIMIT_AS`, which bounds a preview helper's memory on Linux, so the parent watches the physical footprint of the helper's process group and kills it past the same limit. Neither Rust's standard library nor `rustix` lists a process group's members or reads another process's footprint; only libproc does. `list_group` passes `proc_listpgrppids` a stack array with its exact byte size and reads back no more IDs than it holds. `footprint` passes `proc_pid_rusage` an initialized, aligned buffer of `u64` words whose size a compile-time assertion ties to `libc::rusage_info_v2`, and reads only `ri_phys_footprint`. libproc keeps no pointer to either buffer.
 
 ### PDF text-layer glyph bounding boxes
 

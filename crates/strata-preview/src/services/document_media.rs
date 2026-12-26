@@ -6,8 +6,6 @@ use std::{
     path::Path,
 };
 
-use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
-
 use super::DocumentMedia;
 use crate::sandbox::{self, Cancellation, MediaPreviewBackend, ParseOperation};
 
@@ -95,6 +93,27 @@ fn render_embedded(
     .map(|output| output.data)
 }
 
+/// Resolves and opens `path` atomically beneath `root`, including symlink targets.
+#[cfg(target_os = "linux")]
+fn open_beneath(root: &File, path: &Path) -> Result<File, String> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+    openat2(
+        root,
+        path,
+        OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
+        Mode::empty(),
+        ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
+    )
+    .map(File::from)
+    .map_err(|_| "Image is missing or outside the document's folder".into())
+}
+
+/// Document images are decoded in the sandbox, which this system does not have.
+#[cfg(not(target_os = "linux"))]
+fn open_beneath(_root: &File, _path: &Path) -> Result<File, String> {
+    Err(crate::sandbox::no_sandbox_on_this_system())
+}
+
 fn read_image(parent: &Path, destination: &str) -> Result<(Vec<u8>, String), String> {
     if destination.contains(':') || destination.starts_with('/') {
         return Err(
@@ -125,16 +144,7 @@ fn read_image(parent: &Path, destination: &str) -> Result<(Vec<u8>, String), Str
         .map_err(|_| "Image is missing or outside the document's folder")?;
     let _hold = super::file_activity::hold([parent, &image, &real], || {})?;
     let root = File::open(parent).map_err(|_| "Cannot open the document's folder")?;
-    // Resolve and open atomically beneath this directory, including symlink targets.
-    let fd = openat2(
-        &root,
-        path,
-        OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
-        Mode::empty(),
-        ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
-    )
-    .map_err(|_| "Image is missing or outside the document's folder")?;
-    let file = File::from(fd);
+    let file = open_beneath(&root, path)?;
     let metadata = file.metadata().map_err(|_| "Cannot inspect image")?;
     if !metadata.is_file() || metadata.len() > IMAGE_INPUT_LIMIT {
         return Err("Image must be a regular file no larger than 8 MB".into());
@@ -149,5 +159,6 @@ fn read_image(parent: &Path, destination: &str) -> Result<(Vec<u8>, String), Str
     Ok((bytes, format!(".{extension}")))
 }
 
-#[cfg(test)]
+/// Document images open through `openat2`; off Linux they are refused before reading.
+#[cfg(all(test, target_os = "linux"))]
 mod tests;

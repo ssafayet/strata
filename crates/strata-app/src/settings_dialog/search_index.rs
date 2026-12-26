@@ -1069,7 +1069,8 @@ fn target_available(target: &TargetDef, avail: &Availability) -> bool {
     match target.id {
         "system-light-dark-mode" => avail.system,
         "omarchy" | "omarchy-variant" => avail.omarchy,
-        "udiskie-unlock" => avail.udiskie,
+        "desktop" => super::desktop_integration::AVAILABLE,
+        "udiskie-unlock" => avail.udiskie && super::desktop_integration::AVAILABLE,
         "channel" => updater_enabled() && avail.update_channel,
         "release" => updater_enabled() && avail.update_release,
         "notes" => updater_enabled() && avail.update_notes,

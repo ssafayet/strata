@@ -68,10 +68,10 @@ fn builtin_or_pin_target(press: &KeyPress, pins: &[Location]) -> Option<GoTarget
             missing: tr("No .config folder"),
         })
     } else if press.is(GO_TRASH) {
-        place(Location::uri("trash:///"), false)
-    } else if press.is(GO_NETWORK) {
+        place(Location::trash(), false)
+    } else if press.is(GO_NETWORK) && sidebar::HAS_NETWORK_BROWSING {
         place(Location::uri("network:///"), true)
-    } else if press.is(GO_RECENT) {
+    } else if press.is(GO_RECENT) && sidebar::recent_backend_supported() {
         place(Location::uri("recent:///"), false)
     } else if let Some((dir, missing)) = special_user_folder(press) {
         Some(user_folder(dir, missing))

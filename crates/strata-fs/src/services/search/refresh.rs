@@ -45,7 +45,8 @@ impl RefreshTarget {
         path: &Path,
         name: &std::ffi::OsStr,
     ) -> bool {
-        let shown = self.hidden || !is_hidden_name(name, &HashSet::new());
+        let shown = self.hidden
+            || !(is_hidden_name(name, &HashSet::new()) || crate::sys::hidden_by_flag(path));
         shown && !overrides.matched(path, true).is_ignore()
     }
 

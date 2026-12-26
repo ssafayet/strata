@@ -1037,6 +1037,7 @@
   "Next tab": "Next tab",
   "Open in a new tab": "Open in a new tab",
   "Open in a new window": "Open in a new window",
+  "Open a new window": "Open a new window",
   "Open or activate the focused item": "Open or activate the focused item",
   "Page down": "Page down",
   "Page up": "Page up",
@@ -1233,5 +1234,8 @@
   "%{count} table(s)": "%{count} table(s)",
   "%{name} (view)": "%{name} (view)",
   "Rows %{first}–%{last}": "Rows %{first}–%{last}",
-  "%{size} B page": "%{size} B page"
+  "%{size} B page": "%{size} B page",
+  "About %{app}": "About %{app}",
+  "Hide %{app}": "Hide %{app}",
+  "Quit %{app}": "Quit %{app}"
 }

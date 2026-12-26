@@ -21,11 +21,17 @@ pub mod archive;
 pub mod archive_listing;
 pub mod browser;
 pub mod media;
+#[cfg(target_os = "macos")]
+mod memory;
 pub mod metadata;
 mod model;
 pub mod plugin_process;
+#[cfg(target_os = "macos")]
+pub mod quick_look;
 pub mod raw_metadata;
 pub mod runtime;
+#[cfg(target_os = "macos")]
+mod seatbelt;
 
 mod command;
 mod operation;
@@ -33,18 +39,20 @@ mod output;
 mod process;
 
 pub use browser::clear_preview_cache;
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 use command::polaris_gpu_available_at;
-#[cfg(any(test, feature = "rar"))]
+#[cfg(target_os = "linux")]
+use command::runtime_command;
+#[cfg(all(target_os = "linux", any(test, feature = "rar")))]
 use command::sandbox_input_path;
-use command::{SandboxCommand, runtime_command, sandbox_command};
+use command::{SandboxCommand, sandbox_command};
 pub use command::{gpu_devices, numbered_name, polaris_gpu_available, sandbox_tool};
 pub use operation::{
     CoverFormat, DocumentFormat, ImageRenderEdge, MediaPreviewBackend, PDF_PASSWORD_PROTECTED,
     ParseOperation, PdfPreviewError, PdfRenderSize,
 };
 pub use output::png_dimensions;
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 use output::{OutputError, prune_orphaned_private_outputs};
 use output::{
     PrivateOutput, archive_output_error, read_metadata, read_private_output, valid_output,
@@ -58,6 +66,7 @@ use process::{
 const WALL_TIME_LIMIT: Duration = Duration::from_secs(12);
 const ADDRESS_SPACE_LIMIT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 pub const FILE_SIZE_LIMIT_BYTES: u64 = 512 * 1024 * 1024;
+#[cfg(target_os = "linux")]
 const TEMPORARY_STORAGE_LIMIT_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_RASTER_INPUT_BYTES: u64 = 512 * 1024 * 1024;
 pub const MAX_ARCHIVE_COVER_INPUT_BYTES: u64 = 128 * 1024 * 1024;
@@ -153,6 +162,10 @@ fn hides_archive_failure(cancellation: &Cancellation, message: &str) -> bool {
 }
 
 fn is_archive_contract_message(message: &str) -> bool {
+    #[cfg(not(target_os = "linux"))]
+    if message == no_sandbox_on_this_system() {
+        return true;
+    }
     message == archive_listing::INVALID_ARCHIVE
         || message == archive_listing::ARCHIVE_TOO_LARGE_MESSAGE
         || message == "Preview cancelled"
@@ -237,8 +250,7 @@ fn spawn_sandboxed(request: &ParseRequest<'_>, output: &PrivateOutput) -> Result
     let running_executable = PathBuf::from(format!("/proc/{}/exe", std::process::id()));
     let executable =
         resolve_renderer_executable(&current_executable, &running_executable, output.path())?;
-    let bwrap = crate::trusted_command::resolve_unprivileged("bwrap")
-        .map_err(|error| sandbox_unavailable(&error))?;
+    let bwrap = launcher()?;
     let devices = Vec::new();
     let mut command = SandboxCommand {
         bwrap: &bwrap,
@@ -250,7 +262,7 @@ fn spawn_sandboxed(request: &ParseRequest<'_>, output: &PrivateOutput) -> Result
         media_backend: request.media_backend,
         devices: &devices,
     }
-    .build();
+    .build()?;
     if let Some(secret) = secret {
         // Command duplicates only this child's stdin; concurrent spawns cannot inherit the secret.
         command.stdin(Stdio::from(fs::File::from(secret)));
@@ -457,6 +469,10 @@ fn parse_canonical(
     if let Some(result) = browser::preview(input, operation, cancellation) {
         return result.map(browser_output);
     }
+    #[cfg(target_os = "macos")]
+    if let Some(result) = quick_look::render(input, operation, cancellation) {
+        return result;
+    }
     let output = Arc::new(
         PrivateOutput::create().map_err(|error| crate::error_text::io_error_message(&error))?,
     );
@@ -494,8 +510,29 @@ fn parse_canonical(
     read_parse_output(request.operation, output.path())
 }
 
+/// A pipe already holding the secret, with its writing end closed; a password fits its buffer.
+#[cfg(target_os = "macos")]
+pub fn stage_secret_anon(secret: &[u8]) -> Result<rustix::fd::OwnedFd, String> {
+    let fail = |error: io::Error| format!("Unable to stage the preview secret: {error}");
+    let (read, write) = process::cloexec_pipe().map_err(fail)?;
+    // Longer than any accepted password, so the helper still refuses it, yet within the buffer.
+    let secret = &secret[..secret
+        .len()
+        .min(archive_listing::MAX_ARCHIVE_PASSWORD_BYTES + 1)];
+    let mut write = fs::File::from(write);
+    io::Write::write_all(&mut write, secret).map_err(fail)?;
+    Ok(read)
+}
+
+/// Secrets are staged only for a sandboxed renderer, which this system cannot start.
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub fn stage_secret_anon(_secret: &[u8]) -> Result<rustix::fd::OwnedFd, String> {
+    Err(no_sandbox_on_this_system())
+}
+
 // A memfd avoids named-file residue and dependence on TMPDIR's O_TMPFILE support.
 // CLOEXEC prevents unrelated children from inheriting it before the renderer spawns.
+#[cfg(target_os = "linux")]
 pub fn stage_secret_anon(secret: &[u8]) -> Result<rustix::fd::OwnedFd, String> {
     use rustix::fs::{MemfdFlags, Mode, fchmod, memfd_create};
     use std::io::{Seek, Write};
@@ -539,6 +576,34 @@ pub fn points_to_diagnostics(message: &str) -> bool {
     message.ends_with(with_diagnostics_pointer(String::new()).trim())
 }
 
+/// What confines helpers: bubblewrap on Linux, Seatbelt's `sandbox-exec` on macOS.
+///
+/// Elsewhere nothing confines a helper, so every native parser stays unavailable rather than
+/// running unconfined.
+pub(crate) fn launcher() -> Result<PathBuf, String> {
+    #[cfg(target_os = "linux")]
+    let found = crate::trusted_command::resolve_unprivileged("bwrap")
+        .map_err(|error| sandbox_unavailable(&error));
+    #[cfg(target_os = "macos")]
+    let found = Some(PathBuf::from(seatbelt::SANDBOX_EXEC))
+        .filter(|path| path.is_file())
+        .ok_or_else(no_sandbox_on_this_system);
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    let found = Err(no_sandbox_on_this_system());
+    found
+}
+
+/// Whether helpers can be confined here: bubblewrap is installed, or the system has Seatbelt.
+pub fn sandbox_available() -> bool {
+    launcher().is_ok()
+}
+
+/// Why a file only Strata's own parsers read is not previewed where they have no confinement.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn no_sandbox_on_this_system() -> String {
+    crate::i18n::tr("Strata can't preview this kind of file on this system yet.")
+}
+
 /// Fixed text for a missing or untrusted bubblewrap; the detail names system directories.
 pub fn sandbox_unavailable(detail: &str) -> String {
     tracing::warn!(detail, "the bubblewrap sandbox is unavailable");
@@ -553,6 +618,7 @@ pub(crate) fn sandbox_could_not_start() -> String {
     ))
 }
 
+#[cfg(target_os = "linux")]
 pub(crate) fn sandbox_worker_exited() -> String {
     with_diagnostics_pointer(crate::i18n::tr(
         "The sandbox worker exited before it was ready.",

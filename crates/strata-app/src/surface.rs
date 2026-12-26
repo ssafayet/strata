@@ -71,6 +71,8 @@ pub(crate) struct Surface {
     loading: String,
     retry: String,
     administrator: String,
+    privacy: String,
+    privacy_hint: String,
     not_responding: String,
     disconnected: String,
     administrator_notice: String,
@@ -119,6 +121,10 @@ impl Surface {
             loading: tr("Loading"),
             retry: tr("Retry"),
             administrator: tr("Open as Administrator"),
+            privacy: tr("Open Privacy Settings"),
+            privacy_hint: tr(
+                "macOS keeps this folder private. Allow access under Full Disk Access, then retry.",
+            ),
             not_responding: tr("Not responding. This list may be out of date."),
             disconnected: tr("Disconnected. This location is no longer mounted."),
             administrator_notice: tr(
@@ -202,6 +208,19 @@ pub(crate) fn drawn(app: &App, surface: &Surface, said: &str, failed: Option<usi
             format!("surface-administrator-{depth}"),
             open_as_administrator,
         )),
+        None if blocked_by_privacy(app, depth) => page
+            .child(
+                text(surface.privacy_hint.clone())
+                    .font(look.kit.ty.small)
+                    .color(c.text_muted)
+                    .align(justify)
+                    .wrap(),
+            )
+            .child(button(
+                &surface.privacy,
+                format!("surface-privacy-{depth}"),
+                open_privacy_settings,
+            )),
         None => page,
     };
     page.child(button(
@@ -335,6 +354,33 @@ pub(crate) fn notices(look: &Look, surface: &Surface, slot: NoticeSlot<'_>) -> O
 
 fn administrator(app: &App, depth: usize) -> Option<Location> {
     app.browser.column_snapshot(depth)?.administrator
+}
+
+/// macOS's privacy protection (TCC) refuses a folder with `EPERM`, where its permissions
+/// refuse with `EACCES`.
+fn blocked_by_privacy(app: &App, depth: usize) -> bool {
+    cfg!(target_os = "macos")
+        && app
+            .browser
+            .column_snapshot(depth)
+            .and_then(|column| column.location.native_path().map(std::fs::read_dir))
+            .is_some_and(|read| {
+                read.err().and_then(|error| error.raw_os_error()) == Some(libc::EPERM)
+            })
+}
+
+/// System Settings' Full Disk Access list, where the user can let Strata read the folder.
+const FULL_DISK_ACCESS: &str =
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
+
+fn open_privacy_settings(_app: &mut App, _depth: usize, _tx: &mut Tx) {
+    let opened = std::process::Command::new("/usr/bin/open")
+        .arg(FULL_DISK_ACCESS)
+        .stdin(std::process::Stdio::null())
+        .spawn();
+    if let Err(error) = opened {
+        tracing::warn!(%error, "unable to open the privacy settings");
+    }
 }
 
 /// Retry: the column's folder is read again (`install_pane_surface`'s `retry_column`).

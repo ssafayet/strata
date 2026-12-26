@@ -100,6 +100,9 @@ rune = { version = "0.0.1", git = "https://github.com/anomalyco/rune", rev = "13
 rune-kit = { version = "0.0.1", git = "https://github.com/anomalyco/rune", rev = "13c3fb5fa7fa2832750038710c40b3d07cf7cb9c" }
 rune-fx = { version = "0.0.1", git = "https://github.com/anomalyco/rune", rev = "13c3fb5fa7fa2832750038710c40b3d07cf7cb9c" }
 rune-highlights = { version = "0.0.1", git = "https://github.com/anomalyco/rune", rev = "13c3fb5fa7fa2832750038710c40b3d07cf7cb9c" }
+# Only strata-platform's macOS drag-out shim: Rune's AppKit drag session and its Objective-C types.
+rune-objc = { version = "0.1.0", git = "https://github.com/anomalyco/rune", rev = "13c3fb5fa7fa2832750038710c40b3d07cf7cb9c" }
+rune-transfer = { version = "0.0.1", git = "https://github.com/anomalyco/rune", rev = "13c3fb5fa7fa2832750038710c40b3d07cf7cb9c" }
 
 strata-app = { version = "0.0.1", path = "crates/strata-app", default-features = false }
 strata-components = { version = "0.0.1", path = "crates/strata-components" }

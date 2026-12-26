@@ -117,6 +117,9 @@ fn mount_classification_inodes_handles_smb_timeouts_and_name_profiles() {
 85 22 0:69 / /m/hfs rw - hfsplus /dev/sdb5 rw,nls=utf8
 86 22 0:70 / /m/fuse rw - fuse.example ex rw
 87 22 0:71 / /m/ntfs3 rw - ntfs3 /dev/sdb6 rw,iocharset=utf8
+88 22 1:4 / /m/apfs rw - apfs /dev/disk3s5 rw
+89 22 1:5 / /m/hfs rw - hfs /dev/disk4s2 rw
+90 22 0:72 / /m/smbfs rw - smbfs //s/h rw
 ",
     );
 
@@ -277,6 +280,46 @@ fn mount_classification_inodes_handles_smb_timeouts_and_name_profiles() {
     check(74, None, 255, smb_px, None, None);
     check(72, None, 255, posix(Some(255), true), None, None);
     check(85, None, 255, hfs, None, None);
+    check(89, None, 255, hfs, None, None);
+    let apfs = NameProfile {
+        encoding: NameEncoding::Utf8,
+        ..posix(Some(255), false)
+    };
+    check(88, None, 255, apfs, None, None);
+    check(90, None, 255, smb(Utf8, None), None, None);
     check(86, None, 10, posix(Some(64), true), None, None);
     check(86, None, 10_000, posix(Some(4095), true), None, None);
+}
+
+/// macOS shows the volumes in /Volumes it does not mark `nobrowse`, shares among them.
+#[test]
+fn browsable_volumes_are_the_shown_mounts_in_volumes() {
+    let table = MountTable::parse(
+        "\
+1 0 1:1 / / ro - apfs /dev/disk3s1s1 ro,nobrowse
+2 0 1:4 / /Volumes/Backup rw - apfs /dev/disk4s1 rw
+3 0 1:5 / /Volumes/Recovery rw - apfs /dev/disk3s3 rw,nobrowse
+4 0 0:9 / /Volumes/share rw - smbfs //host/share rw
+5 0 1:6 / /Volumes/Backup/inner rw - apfs /dev/disk5s1 rw
+",
+    );
+    let shown: Vec<_> = table
+        .browsable_volumes()
+        .map(|(point, device, network)| (point.to_owned(), device.map(Path::to_owned), network))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (
+                std::path::PathBuf::from("/Volumes/Backup"),
+                Some(std::path::PathBuf::from("/dev/disk4s1")),
+                false
+            ),
+            (
+                std::path::PathBuf::from("/Volumes/share"),
+                Some(std::path::PathBuf::from("//host/share")),
+                true
+            ),
+        ]
+    );
 }

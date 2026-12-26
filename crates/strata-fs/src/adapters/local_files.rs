@@ -66,6 +66,7 @@ use stamps::*;
 
 const LIST_ATTRIBUTES: &str = "standard::display-name,standard::name,standard::type,standard::is-hidden,standard::is-symlink,standard::target-uri,access::can-trash,access::can-delete";
 const FULL_ATTRIBUTES: &str = "standard::display-name,standard::name,standard::type,standard::is-hidden,standard::is-symlink,standard::size,standard::target-uri,time::created,time::modified,unix::mode,access::can-trash,access::can-delete";
+#[cfg(not(target_os = "macos"))]
 const RECENT_ATTRIBUTES: &str = "standard::display-name,standard::name,standard::type,standard::is-hidden,standard::target-uri,recent::modified";
 const METADATA_ATTRIBUTES: &str = "standard::type,standard::size,time::created,time::modified,time::modified-nsec,time::changed,time::changed-nsec,unix::mode";
 const STAMP_ATTRIBUTES: &str =
@@ -74,12 +75,15 @@ const STAMP_ATTRIBUTES: &str =
 #[derive(Default)]
 pub struct LocalFileSource;
 
+/// Recent comes from Spotlight on macOS, which has no GVfs `recent:///` for GIO to check.
+const SPOTLIGHT_RECENT: bool = cfg!(target_os = "macos");
+
 fn uri_validation_result(
     location: &Location,
     result: Result<gio::FileInfo, glib::Error>,
 ) -> Result<(), LocationValidationError> {
     let info = result.map_err(|error| {
-        if error.matches(gio::IOErrorEnum::NotMounted) {
+        if error.matches(gio::IOErrorEnum::NotMounted) || mounted_by_the_system(location, &error) {
             LocationValidationError::NotMounted(location.clone())
         } else if location.is_administrator() && error.matches(gio::IOErrorEnum::PermissionDenied) {
             LocationValidationError::NotAuthorized
@@ -97,6 +101,17 @@ fn uri_validation_result(
         gio::FileType::Directory => Ok(()),
         gio::FileType::Mountable => Err(LocationValidationError::Mountable(location.clone())),
         _ => Err(LocationValidationError::NotDirectory),
+    }
+}
+
+/// A share macOS mounts itself reads as unsupported to GIO without GVfs: it is not mounted yet.
+fn mounted_by_the_system(location: &Location, error: &glib::Error) -> bool {
+    #[cfg(target_os = "macos")]
+    return error.matches(gio::IOErrorEnum::NotSupported) && super::network_mount::mounts(location);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (location, error);
+        false
     }
 }
 
@@ -455,6 +470,9 @@ impl FileSource for LocalFileSource {
                 .map(|_| ())
                 .map_err(LocationValidationError::from);
         }
+        if SPOTLIGHT_RECENT && location.is_recent_root() {
+            return Ok(());
+        }
 
         let file = gio::File::for_uri(
             location
@@ -481,6 +499,10 @@ impl FileSource for LocalFileSource {
                 emit(super::local_operations::probes::folder(&path).await);
             });
             return LoadHandle::new(move || task.abort());
+        }
+        if SPOTLIGHT_RECENT && location.is_recent_root() {
+            emit(Ok(()));
+            return LoadHandle::new(|| {});
         }
         let uri = location.uri_value().unwrap_or_default().to_owned();
         let task = glib::MainContext::default().spawn_local(async move {

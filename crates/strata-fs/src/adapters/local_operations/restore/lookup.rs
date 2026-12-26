@@ -308,8 +308,7 @@ impl MetadataScan<'_> {
         cancellable: &gio::Cancellable,
         newest: &mut HashMap<PathBuf, Newest>,
     ) {
-        let info_root = trash_root.join("info");
-        let files_root = trash_root.join("files");
+        let (info_root, files_root) = crate::adapters::trash_restore::trash_folders(trash_root);
         let Ok(infos) = std::fs::read_dir(info_root) else {
             return;
         };
@@ -346,6 +345,13 @@ impl MetadataScan<'_> {
             return None;
         }
         let source_path = files_root.join(OsString::from_vec(file_name.to_vec()));
+        // Strata's own records on macOS name an inode, which must still be the item's.
+        #[cfg(target_os = "macos")]
+        if crate::adapters::macos_trash::is_trash_folder(files_root)
+            && !crate::adapters::macos_trash::matches(&info_path, &source_path)
+        {
+            return None;
+        }
         let recorded = self.originals.get(&Location::local(&original_path));
         let vouched = match recorded {
             Some(expected) => vouched(expected, &source_path),

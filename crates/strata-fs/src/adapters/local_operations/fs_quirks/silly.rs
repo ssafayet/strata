@@ -15,13 +15,14 @@ pub fn refers_to(device: u64, inode: u64, o_path: bool) -> bool {
                 let flags = info.lines().find_map(|line| line.strip_prefix("flags:"))?;
                 u32::from_str_radix(flags.trim(), 8).ok()
             })
-            .is_some_and(|flags| flags & OFlags::PATH.bits() != 0)
+            .is_some_and(|flags| flags & crate::sys::O_PATH.bits() != 0)
     };
     std::fs::read_dir("/proc/self/fd").is_ok_and(|fds| {
         fds.filter_map(Result::ok).any(|fd| {
             (o_path || !path_only(&fd))
-                && rustix::fs::stat(fd.path())
-                    .is_ok_and(|open| (open.st_dev, open.st_ino) == (device, inode))
+                && rustix::fs::stat(fd.path()).is_ok_and(|open| {
+                    (crate::sys::device(open.st_dev), open.st_ino) == (device, inode)
+                })
         })
     })
 }

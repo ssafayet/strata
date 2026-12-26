@@ -1037,6 +1037,7 @@
   "Next tab": "Thẻ tiếp theo",
   "Open in a new tab": "Mở trong thẻ mới",
   "Open in a new window": "Mở trong cửa sổ mới",
+  "Open a new window": "Mở cửa sổ mới",
   "Open or activate the focused item": "Mở hoặc kích hoạt mục đang chọn",
   "Page down": "Xuống một trang",
   "Page up": "Lên một trang",
@@ -1233,5 +1234,8 @@
   "%{count} table(s)": "%{count} bảng",
   "%{name} (view)": "%{name} (khung nhìn)",
   "Rows %{first}–%{last}": "Hàng %{first}–%{last}",
-  "%{size} B page": "Cỡ trang %{size} B"
+  "%{size} B page": "Cỡ trang %{size} B",
+  "About %{app}": "Giới thiệu về %{app}",
+  "Hide %{app}": "Ẩn %{app}",
+  "Quit %{app}": "Thoát %{app}"
 }

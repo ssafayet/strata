@@ -9,8 +9,9 @@ use std::{
     sync::Arc,
 };
 
+use crate::sys::ResolveFlags;
 use rustix::{
-    fs::{AtFlags, FileType, Mode, OFlags, RenameFlags, ResolveFlags},
+    fs::{AtFlags, FileType, Mode, OFlags, RenameFlags},
     io::Errno,
 };
 

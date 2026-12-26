@@ -34,7 +34,7 @@ pub(super) fn restore(request: RestoreRequest, emit: Rc<dyn Fn(OperationEvent)>)
                             Vec::new(),
                             Vec::new(),
                             locations,
-                            HashSet::from([Location::uri("trash:///")]),
+                            HashSet::from([Location::trash()]),
                         ));
                         return;
                     }
@@ -60,7 +60,7 @@ pub(super) fn restore(request: RestoreRequest, emit: Rc<dyn Fn(OperationEvent)>)
         let mut restored_locations = Vec::new();
         let mut restored = Vec::new();
         let mut failed_locations = Vec::new();
-        let mut affected_locations = HashSet::from([Location::uri("trash:///")]);
+        let mut affected_locations = HashSet::from([Location::trash()]);
         let context = RestoreContext::current().await;
         let unlinks = Arc::new(copy_engine::Unlinks::default());
         let worker_count = restore_worker_count(&found).await;

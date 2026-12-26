@@ -1,20 +1,27 @@
 // SPDX-License-Identifier: MIT
 
-use std::fs;
-use std::io::{Read, Write};
-use std::os::unix::fs::symlink;
 use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::Path;
 use std::sync::{Arc, RwLock};
-use std::thread;
-use std::time::{Duration, Instant};
+#[cfg(target_os = "linux")]
+use std::{
+    fs,
+    io::{Read, Write},
+    os::unix::fs::symlink,
+    path::PathBuf,
+    sync::atomic::{AtomicBool, Ordering},
+    thread,
+    time::{Duration, Instant},
+};
 
 use strata_luau::{HostError, PluginHostBridge, ThemeInfo, UnixHttpGetRequest};
+#[cfg(target_os = "linux")]
 use strata_plugin_ir::MAX_UNIX_HTTP_BODY_BYTES;
 use strata_preview::sandbox::Cancellation;
 
-use super::{MAX_UNIX_HTTP_HEADER_BYTES, execute_get};
+#[cfg(target_os = "linux")]
+use super::MAX_UNIX_HTTP_HEADER_BYTES;
+use super::execute_get;
 use crate::plugins::bridge::{StrataHostBridge, TimerRegistry, UnixHttpPolicyContext};
 
 fn make_temp_dir() -> tempfile::TempDir {
@@ -25,6 +32,7 @@ fn make_temp_dir() -> tempfile::TempDir {
         .expect("create tempdir in /tmp")
 }
 
+#[cfg(target_os = "linux")]
 fn spawn_single_response_server(
     response: Vec<u8>,
 ) -> (tempfile::TempDir, PathBuf, thread::JoinHandle<String>) {
@@ -71,6 +79,7 @@ fn request_for(socket: &Path, path: &str) -> UnixHttpGetRequest {
     }
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn content_length_response_and_request_headers() {
     let body = r#"{"BackendState":"Running"}"#;
@@ -94,6 +103,7 @@ fn content_length_response_and_request_headers() {
     assert!(received.contains("Connection: close\r\n"));
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn chunked_transfer_with_extensions_and_trailers() {
     let raw = concat!(
@@ -119,6 +129,7 @@ fn chunked_transfer_with_extensions_and_trailers() {
     let _ = server.join();
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn chunked_rejects_signed_hex_size() {
     let raw =
@@ -132,6 +143,7 @@ fn chunked_rejects_signed_hex_size() {
     let _ = server.join();
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn interim_100_continue_skipped_and_101_rejected() {
     let raw_100 = concat!(
@@ -161,6 +173,7 @@ fn interim_100_continue_skipped_and_101_rejected() {
     let _ = s2.join();
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn malformed_status_lines_are_errors() {
     for status in ["20\u{e9} OK", "20", "2x0 OK", "200OK"] {
@@ -179,6 +192,7 @@ fn malformed_status_lines_are_errors() {
     }
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn status_204_returns_empty_body() {
     let raw = "HTTP/1.1 204 No Content\r\nX-Extra: 1\r\n\r\n";
@@ -195,6 +209,7 @@ fn status_204_returns_empty_body() {
     let _ = server.join();
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn rejects_transfer_encoding_and_content_length_conflict() {
     let raw = concat!(
@@ -215,6 +230,7 @@ fn rejects_transfer_encoding_and_content_length_conflict() {
     let _ = server.join();
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn rejects_conflicting_duplicate_content_length() {
     let raw = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 4\r\n\r\nhello";
@@ -229,6 +245,7 @@ fn rejects_conflicting_duplicate_content_length() {
     let _ = server.join();
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn rejects_leaf_symlink_and_regular_file_and_reports_not_found() {
     let dir = make_temp_dir();
@@ -274,6 +291,21 @@ fn rejects_leaf_symlink_and_regular_file_and_reports_not_found() {
     );
 }
 
+#[cfg(not(target_os = "linux"))]
+#[test]
+fn a_permitted_socket_is_refused_without_a_pinned_connect() {
+    let dir = make_temp_dir();
+    let sock = dir.path().join("daemon.sock");
+    let _listener = UnixListener::bind(&sock).expect("bind UnixListener");
+    let err = execute_get(
+        Some(&policy_for(&sock, "/status")),
+        &request_for(&sock, "/status"),
+        &Cancellation::default(),
+    )
+    .unwrap_err();
+    assert!(matches!(err, HostError::Unsupported(_)), "got {err:?}");
+}
+
 #[test]
 fn policy_enforcement_fails_closed() {
     let dir = make_temp_dir();
@@ -288,6 +320,7 @@ fn policy_enforcement_fails_closed() {
     assert!(matches!(err, HostError::Denied(_)));
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn rejects_headers_exceeding_32_kib() {
     let mut raw = b"HTTP/1.1 200 OK\r\nX-Pad: ".to_vec();
@@ -304,6 +337,7 @@ fn rejects_headers_exceeding_32_kib() {
     let _ = server.join();
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn body_truncation_at_4_mib_trims_incomplete_utf8_tail() {
     // Place a 4-byte UTF-8 emoji ('🚀' = F0 9F 9A 80) straddling the 4 MiB boundary:
@@ -346,6 +380,7 @@ fn body_truncation_at_4_mib_trims_incomplete_utf8_tail() {
     let _ = server.join();
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn body_truncation_preserves_multibyte_char_preceding_truncated_utf8_tail() {
     // Place valid 4-byte '🚀' (F0 9F 9A 80) immediately before a 3-byte '€' (E2 82 AC)
@@ -389,6 +424,7 @@ fn body_truncation_preserves_multibyte_char_preceding_truncated_utf8_tail() {
     let _ = server.join();
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn slowloris_enforces_single_monotonic_deadline() {
     let dir = make_temp_dir();
@@ -429,6 +465,7 @@ fn slowloris_enforces_single_monotonic_deadline() {
     );
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn cooperative_cancellation_aborts_blocked_read_quickly() {
     let dir = make_temp_dir();
@@ -501,6 +538,7 @@ fn bridge_clipboard_guard_blocks_background_and_allows_scoped_action() {
     assert!(matches!(err_after, HostError::Denied(_)));
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn bridge_push_unix_http_policy_restores_previous_policy_on_drop() {
     let raw = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";

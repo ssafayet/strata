@@ -147,7 +147,7 @@ fn stat_beneath(
                 dir: root,
                 name: parent.as_os_str(),
             },
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
             Mode::empty(),
             Some(ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_MAGICLINKS),
         )

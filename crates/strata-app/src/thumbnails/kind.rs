@@ -71,12 +71,17 @@ pub(crate) fn of(path: &Path) -> Option<Kind> {
     }
 }
 
-/// Renders `path`'s thumbnail in the sandbox, as a PNG of at most 256 px.
+/// Renders `path`'s thumbnail in the sandbox as a PNG of at most 256 px; on macOS, Quick Look
+/// draws images, PDFs, and video frames.
 pub(crate) fn render(
     path: &Path,
     kind: Kind,
     cancellation: &Cancellation,
 ) -> Result<Thumbnail, String> {
+    #[cfg(target_os = "macos")]
+    if matches!(kind, Kind::Image | Kind::RawImage | Kind::Pdf | Kind::Video) {
+        return super::quick_look::thumbnail(path, cancellation);
+    }
     let operation = match kind {
         Kind::RenderedModel => {
             let rendered = sandbox::parse(

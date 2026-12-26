@@ -1037,6 +1037,7 @@
   "Next tab": "Pestaña siguiente",
   "Open in a new tab": "Abrir en una pestaña nueva",
   "Open in a new window": "Abrir en una ventana nueva",
+  "Open a new window": "Abrir una ventana nueva",
   "Open or activate the focused item": "Abrir o activar el elemento enfocado",
   "Page down": "Página abajo",
   "Page up": "Página arriba",
@@ -1233,5 +1234,8 @@
   "%{count} table(s)": "Tablas: %{count}",
   "%{name} (view)": "%{name} (vista)",
   "Rows %{first}–%{last}": "Filas %{first}–%{last}",
-  "%{size} B page": "Página de %{size} B"
+  "%{size} B page": "Página de %{size} B",
+  "About %{app}": "Acerca de %{app}",
+  "Hide %{app}": "Ocultar %{app}",
+  "Quit %{app}": "Salir de %{app}"
 }

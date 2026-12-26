@@ -268,6 +268,7 @@ impl ParseOperation {
         )
     }
 
+    #[cfg(target_os = "linux")]
     pub(super) fn needs_media_libraries(&self) -> bool {
         matches!(
             self,

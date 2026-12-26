@@ -57,9 +57,9 @@ fn categorized_apps(
     content_type: &str,
     requires_uris: bool,
 ) -> (Vec<gio::AppInfo>, Vec<gio::AppInfo>) {
-    let default = gio::AppInfo::default_for_type(content_type, requires_uris);
+    let default = strata_preview::content_type::default_app(content_type, requires_uris);
     let recommended = filter_apps(
-        gio::AppInfo::all_for_type(content_type),
+        strata_preview::content_type::apps(content_type),
         default,
         requires_uris,
     );
@@ -225,7 +225,7 @@ pub(super) async fn resolve(
         };
         if !content_types
             .iter()
-            .any(|value| gio::content_type_equals(value, &next_type))
+            .any(|value| strata_preview::content_type::equals(value, &next_type))
         {
             content_types.push(next_type);
         }
@@ -275,11 +275,11 @@ fn common_applications(
         return (vec![], vec![], None);
     };
     let (mut recommended, _) = categorized_apps(first, requires_uris);
-    let mut default = gio::AppInfo::default_for_type(first, requires_uris);
+    let mut default = strata_preview::content_type::default_app(first, requires_uris);
     for content_type in &content_types[1..] {
         let (next_rec, _) = categorized_apps(content_type, requires_uris);
         recommended.retain(|app| next_rec.iter().any(|candidate| candidate.equal(app)));
-        let next_default = gio::AppInfo::default_for_type(content_type, requires_uris);
+        let next_default = strata_preview::content_type::default_app(content_type, requires_uris);
         default = default.filter(|app| next_default.as_ref().is_some_and(|next| next.equal(app)));
     }
     let other = filter_other_apps(gio::AppInfo::all(), &recommended, requires_uris);

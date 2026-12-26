@@ -33,7 +33,7 @@ pub(crate) fn root() -> Location {
     if let Some(folder) = TEST_ROOT.with(|root| root.borrow().clone()) {
         return Location::local(folder);
     }
-    Location::uri("trash:///")
+    Location::trash()
 }
 
 #[cfg(test)]

@@ -7,7 +7,9 @@ mod substitution;
 
 use std::os::unix::fs::MetadataExt;
 
-use rustix::{fs::FsWord, io::Errno};
+use rustix::io::Errno;
+
+use crate::sys::FsWord;
 
 use super::super::{Copying, StageContent, publish_staged_replacement};
 use super::fs_quirks::{Births, Exchange, Op, Racer, Support, Trash};

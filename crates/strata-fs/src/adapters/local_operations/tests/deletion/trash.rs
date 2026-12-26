@@ -499,7 +499,7 @@ fn trashed_instead_skips_symlinks_fifos_oversized_and_dot_trashinfo_names() {
     write_trash_pair(&trash, b"report.big", b"big", &oversized);
 
     fs::write(trash.join("files/report.fifo"), b"fifo").expect("fifo file");
-    rustix::fs::mkfifoat(
+    crate::sys::mkfifoat(
         rustix::fs::CWD,
         trash.join("info/report.fifo.trashinfo"),
         rustix::fs::Mode::from_raw_mode(0o600),

@@ -54,6 +54,7 @@ fn mime_matches(filter_mime: &str, content_type: &str) -> bool {
     if filter_mime == "*/*" {
         return true;
     }
+    let content_type = &strata_preview::content_type::to_gio(content_type);
     if gio::content_type_from_mime_type(filter_mime)
         .is_some_and(|filter_ct| gio::content_type_is_a(content_type, &filter_ct))
     {

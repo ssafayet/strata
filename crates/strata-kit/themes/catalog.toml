@@ -11,7 +11,8 @@
 
 # Syntax: 0E keywords, 0B strings, 09 constants, 0A types, 0C preprocessor.
 # Catppuccin uses catppuccin-mocha; Tokyo Night uses tokyo-night-dark.
-# Azure Glow and Omarchy Light use original curated syntax palettes.
+# Azure Glow, Omarchy Light, macOS Dark and macOS Light use original curated syntax
+# palettes.
 
 [[themes]]
 id = "0x96f"
@@ -1110,6 +1111,45 @@ syntax_string = "#8a9a7b"
 syntax_constant = "#b6927b"
 syntax_type = "#c4b28a"
 syntax_preprocessor = "#8ea4a2"
+
+# macOS Dark and macOS Light are original: Apple's system colors (window, sidebar,
+# separators, systemBlue and systemRed, the selection blue) and Xcode's default syntax
+# colors. Paired under Follow system light/dark mode.
+[[themes]]
+id = "macos-dark"
+name = "macOS Dark"
+background = "#1e1e1e"
+surface = "#29292b"
+text = "#e5e5e7"
+accent = "#0a84ff"
+danger = "#ff453a"
+muted = "#3a3a3c"
+highlight = "#1b4677"
+border = "#48484a"
+dim_text = "#98989d"
+syntax_keyword = "#fc5fa3"
+syntax_string = "#fc6a5d"
+syntax_constant = "#d0bf69"
+syntax_type = "#5dd8ff"
+syntax_preprocessor = "#fd8f3f"
+
+[[themes]]
+id = "macos-light"
+name = "macOS Light"
+background = "#ffffff"
+surface = "#f2f2f4"
+text = "#1d1d1f"
+accent = "#007aff"
+danger = "#d70015"
+muted = "#e3e3e8"
+highlight = "#cde2ff"
+border = "#c6c6c8"
+dim_text = "#6e6e73"
+syntax_keyword = "#9b2393"
+syntax_string = "#c41a16"
+syntax_constant = "#1c00cf"
+syntax_type = "#0b4f79"
+syntax_preprocessor = "#643820"
 
 [[themes]]
 id = "material-darker"

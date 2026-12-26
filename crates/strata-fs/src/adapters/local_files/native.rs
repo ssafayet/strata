@@ -165,7 +165,8 @@ impl NativeScan<'_> {
         listing.names_digest = listing.names_digest.wrapping_add(name_hash(&native_name));
         let listed = ListedName {
             path: self.path.join(&native_name),
-            is_hidden: is_hidden_name(&native_name, hidden_names),
+            is_hidden: is_hidden_name(&native_name, hidden_names)
+                || crate::sys::hidden_by_flag(&self.path.join(&native_name)),
             mounted: mounted.get(&native_name).copied(),
             native_name,
             file_type,

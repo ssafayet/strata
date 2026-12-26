@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 use super::*;
+use rustix::fs::Mode;
 use std::{fs, os::unix::fs::symlink};
 
 #[test]

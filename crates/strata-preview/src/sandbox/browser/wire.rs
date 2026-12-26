@@ -1,22 +1,27 @@
 // SPDX-License-Identifier: MIT
 
 use std::{
-    io::{self, Read, Write},
+    io::{self, Read},
     mem::MaybeUninit,
-    os::fd::{AsFd, OwnedFd},
+    os::fd::AsFd,
 };
 
-use rustix::net::{
-    RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, SendAncillaryBuffer,
-    SendAncillaryMessage, SendFlags, recvmsg, sendmsg,
-};
+use rustix::net::{SendAncillaryBuffer, SendAncillaryMessage, SendFlags, sendmsg};
+
+// The worker's half of the protocol: it runs only inside bubblewrap.
+#[cfg(target_os = "linux")]
+use rustix::net::{RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, recvmsg};
+#[cfg(target_os = "linux")]
+use std::{io::Write, os::fd::OwnedFd};
 
 use super::super::metadata::MAX_METADATA_BYTES;
 
 pub(super) const MAX_OUTPUT_BYTES: u64 = super::super::MAX_OUTPUT_BYTES;
 
 /// A supervisor's first byte. Any other startup failure closes the socket instead.
+#[cfg(target_os = "linux")]
 pub(super) const READY: u8 = 1;
+#[cfg(target_os = "linux")]
 pub(super) const NAMESPACES_RESTRICTED: u8 = 0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +46,7 @@ pub enum Operation {
 }
 
 impl Operation {
+    #[cfg(target_os = "linux")]
     pub(super) fn parse(value: u8) -> io::Result<Self> {
         match value {
             1 => Ok(Self::Image),
@@ -64,6 +70,12 @@ impl Operation {
     }
 }
 
+/// macOS has no `MSG_NOSIGNAL`; nothing sends there, since no worker starts.
+#[cfg(target_os = "linux")]
+const SEND_FLAGS: SendFlags = SendFlags::NOSIGNAL;
+#[cfg(not(target_os = "linux"))]
+const SEND_FLAGS: SendFlags = SendFlags::empty();
+
 pub(super) fn send(
     socket: &impl AsFd,
     input: &impl AsFd,
@@ -81,7 +93,7 @@ pub(super) fn send(
         socket,
         &[io::IoSlice::new(&bytes)],
         &mut ancillary,
-        SendFlags::NOSIGNAL,
+        SEND_FLAGS,
     )?;
     if count != 1 {
         return Err(io::Error::other("Incomplete browser request"));
@@ -89,6 +101,7 @@ pub(super) fn send(
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
 pub(super) fn receive(socket: &impl AsFd) -> io::Result<Option<(Operation, OwnedFd, OwnedFd)>> {
     let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(3))];
     let mut ancillary = RecvAncillaryBuffer::new(&mut space);
@@ -153,6 +166,7 @@ impl Response {
         Ok(response)
     }
 
+    #[cfg(target_os = "linux")]
     pub(super) fn write(&self, writer: &mut impl Write) -> io::Result<()> {
         if self.png.len() as u64 > MAX_OUTPUT_BYTES
             || self.metadata.len() as u64 > MAX_METADATA_BYTES

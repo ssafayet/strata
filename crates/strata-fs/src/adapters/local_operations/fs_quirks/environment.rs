@@ -216,17 +216,17 @@ pub fn gives_no_handles(base: &MountType) -> bool {
 pub fn made_up_handle(at: Entry<'_>, base: &MountType) -> Result<u64, Errno> {
     use std::hash::{Hash, Hasher};
     let flags = if at.name.is_empty() {
-        AtFlags::EMPTY_PATH
+        crate::sys::AT_EMPTY_PATH
     } else {
         AtFlags::empty()
     };
-    let stat = rustix::fs::statx(
+    let stat = crate::sys::statx(
         at.dir,
         at.name,
         flags | AtFlags::SYMLINK_NOFOLLOW,
         StatxFlags::TYPE | StatxFlags::INO | StatxFlags::BTIME,
     )?;
-    let folder = FileType::from_raw_mode(u32::from(stat.stx_mode)) == FileType::Directory;
+    let folder = crate::sys::file_type(u32::from(stat.stx_mode)) == FileType::Directory;
     let birth = (StatxFlags::from_bits_retain(stat.stx_mask).contains(StatxFlags::BTIME)
         && (!folder || base.identity().folder_births))
         .then_some((stat.stx_btime.tv_sec, stat.stx_btime.tv_nsec));

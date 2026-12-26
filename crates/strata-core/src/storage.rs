@@ -163,12 +163,86 @@ impl DestinationError {
     }
 }
 
+/// Strata's settings: `$XDG_CONFIG_HOME/strata`, or `~/Library/Application Support/Strata` on
+/// macOS.
 pub fn config_directory() -> PathBuf {
-    glib::user_config_dir().join("strata")
+    directory(Kind::Config)
 }
 
+/// What Strata remembers between runs: `$XDG_STATE_HOME/strata`, or
+/// `~/Library/Application Support/Strata/State` on macOS.
 pub fn state_directory() -> PathBuf {
-    glib::user_state_dir().join("strata")
+    directory(Kind::State)
+}
+
+/// Strata's own records: `$XDG_DATA_HOME/strata`, or `~/Library/Application Support/Strata/Data`
+/// on macOS.
+pub fn data_directory() -> PathBuf {
+    directory(Kind::Data)
+}
+
+/// What Strata can make again: `$XDG_CACHE_HOME/strata`, or `~/Library/Caches/Strata` on macOS.
+pub fn cache_directory() -> PathBuf {
+    directory(Kind::Cache)
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Config,
+    State,
+    Data,
+    Cache,
+}
+
+impl Kind {
+    fn xdg(self) -> PathBuf {
+        match self {
+            Kind::Config => glib::user_config_dir(),
+            Kind::State => glib::user_state_dir(),
+            Kind::Data => glib::user_data_dir(),
+            Kind::Cache => glib::user_cache_dir(),
+        }
+    }
+
+    #[cfg_attr(not(target_os = "macos"), expect(dead_code, reason = "macOS's names"))]
+    fn variable(self) -> &'static str {
+        match self {
+            Kind::Config => "XDG_CONFIG_HOME",
+            Kind::State => "XDG_STATE_HOME",
+            Kind::Data => "XDG_DATA_HOME",
+            Kind::Cache => "XDG_CACHE_HOME",
+        }
+    }
+
+    /// Where macOS applications keep it, from the home folder.
+    #[cfg_attr(not(target_os = "macos"), expect(dead_code, reason = "macOS's names"))]
+    fn library(self) -> &'static str {
+        match self {
+            Kind::Config => "Library/Application Support/Strata",
+            Kind::State => "Library/Application Support/Strata/State",
+            Kind::Data => "Library/Application Support/Strata/Data",
+            Kind::Cache => "Library/Caches/Strata",
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn directory(kind: Kind) -> PathBuf {
+    kind.xdg().join("strata")
+}
+
+/// macOS keeps application files under `~/Library`. A set `XDG_*_HOME` still wins, as it does
+/// for GLib, so isolated runs (tests, `strata --rune`) stay out of the user's folders.
+#[cfg(target_os = "macos")]
+fn directory(kind: Kind) -> PathBuf {
+    let chosen = std::env::var_os(kind.variable())
+        .map(PathBuf::from)
+        .is_some_and(|path| path.is_absolute());
+    if chosen {
+        kind.xdg().join("strata")
+    } else {
+        glib::home_dir().join(kind.library())
+    }
 }
 
 pub type FileStamp = (u64, i64, i64, u64);

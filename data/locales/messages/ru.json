@@ -1037,6 +1037,7 @@
   "Next tab": "Следующая вкладка",
   "Open in a new tab": "Открыть в новой вкладке",
   "Open in a new window": "Открыть в новом окне",
+  "Open a new window": "Открыть новое окно",
   "Open or activate the focused item": "Открыть или активировать элемент в фокусе",
   "Page down": "На страницу вниз",
   "Page up": "На страницу вверх",
@@ -1233,5 +1234,8 @@
   "%{count} table(s)": "Таблиц: %{count}",
   "%{name} (view)": "%{name} (представление)",
   "Rows %{first}–%{last}": "Строки %{first}–%{last}",
-  "%{size} B page": "Страница %{size} B"
+  "%{size} B page": "Страница %{size} B",
+  "About %{app}": "О программе %{app}",
+  "Hide %{app}": "Скрыть %{app}",
+  "Quit %{app}": "Завершить %{app}"
 }

@@ -16,8 +16,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use crate::sys::ResolveFlags;
 use rustix::{
-    fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags},
+    fs::{AtFlags, FileType, Mode, OFlags},
     io::Errno,
 };
 
@@ -44,6 +45,7 @@ use crate::{
 };
 
 /// Reading procfs avoids a process-global umask(2) race in the multithreaded GUI.
+#[cfg(target_os = "linux")]
 pub(super) fn process_umask() -> u32 {
     std::fs::read_to_string("/proc/self/status")
         .ok()
@@ -54,6 +56,30 @@ pub(super) fn process_umask() -> u32 {
             })
         })
         .unwrap_or(0o022)
+}
+
+/// Without procfs, the umask shows in what it leaves of a folder made with every permission:
+/// reading it with umask(2) would change it for every thread meanwhile. Strata never changes
+/// its umask, so one look serves the process.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn process_umask() -> u32 {
+    static UMASK: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *UMASK.get_or_init(|| umask_in(&std::env::temp_dir()).unwrap_or(0o022))
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(super) fn umask_in(directory: &Path) -> Option<u32> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .subsec_nanos();
+    let probe = directory.join(format!(".strata-umask-{}-{nanos}", std::process::id()));
+    std::fs::DirBuilder::new().mode(0o777).create(&probe).ok()?;
+    let mode = std::fs::symlink_metadata(&probe).map(|metadata| metadata.permissions().mode());
+    let _ = std::fs::remove_dir(&probe);
+    Some(0o777 & !mode.ok()?)
 }
 
 pub(super) fn permission_bits(mode: u32) -> u32 {
@@ -74,7 +100,7 @@ fn timestamps(modified: SystemTime) -> Option<rustix::fs::Timestamps> {
     })
 }
 
-const FUSE_SUPER_MAGIC: rustix::fs::FsWord = 0x6573_5546;
+const FUSE_SUPER_MAGIC: crate::sys::FsWord = 0x6573_5546;
 
 /// FAT and some network/FUSE mounts cannot store Unix permissions or timestamps.
 fn best_effort(result: rustix::io::Result<()>) -> rustix::io::Result<()> {
@@ -224,9 +250,7 @@ impl ExtractionDestination {
         let filesystem_root = fs()
             .open_path(
                 OsStr::new("/"),
-                rustix::fs::OFlags::PATH
-                    | rustix::fs::OFlags::DIRECTORY
-                    | rustix::fs::OFlags::CLOEXEC,
+                crate::sys::O_PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
                 rustix::fs::Mode::empty(),
             )
             .map_err(|error| {
@@ -248,7 +272,7 @@ impl ExtractionDestination {
                     | rustix::fs::OFlags::DIRECTORY
                     | rustix::fs::OFlags::CLOEXEC,
                 rustix::fs::Mode::empty(),
-                Some(rustix::fs::ResolveFlags::IN_ROOT | rustix::fs::ResolveFlags::NO_MAGICLINKS),
+                Some(crate::sys::ResolveFlags::IN_ROOT | crate::sys::ResolveFlags::NO_MAGICLINKS),
             )
             .map_err(|error| {
                 rust_i18n::t!(
@@ -538,7 +562,7 @@ impl ExtractionDestination {
     ) -> Result<std::fs::File, Unmade> {
         fs().create_exclusive(
             placed.entry(),
-            Mode::from_raw_mode(mode.map_or(0o666, permission_bits)),
+            crate::sys::mode(mode.map_or(0o666, permission_bits)),
         )
         .map(std::fs::File::from)
         .map_err(|error| Unmade::of(placed.parent.as_fd(), error, errno_text(error)))
@@ -642,15 +666,16 @@ impl ExtractionDestination {
             .into_owned()
         })?;
         if let Some(mode) = metadata.mode {
-            let mode = rustix::fs::Mode::from_raw_mode(permission_bits(mode) & !umask);
-            best_effort(fs().chmod_fd(directory.as_fd(), mode.as_raw_mode())).map_err(|error| {
-                rust_i18n::t!(
-                    "Could not restore permissions on “%{path}”: %{error}",
-                    path = path.display(),
-                    error = errno_detail(error)
-                )
-                .into_owned()
-            })?;
+            let mode = crate::sys::mode(permission_bits(mode) & !umask);
+            best_effort(fs().chmod_fd(directory.as_fd(), crate::sys::raw_mode(mode.as_raw_mode())))
+                .map_err(|error| {
+                    rust_i18n::t!(
+                        "Could not restore permissions on “%{path}”: %{error}",
+                        path = path.display(),
+                        error = errno_detail(error)
+                    )
+                    .into_owned()
+                })?;
         }
         if let Some(times) = metadata.modified.and_then(timestamps) {
             best_effort(set_times(directory.as_fd(), &times))
@@ -662,8 +687,8 @@ impl ExtractionDestination {
     /// Keep failed output removable; the original metadata error is already reported.
     pub(super) fn reset_directory_mode(&self, path: &Path, umask: u32) {
         if let Ok(directory) = self.open_directory(path) {
-            let mode = rustix::fs::Mode::from_raw_mode(0o777 & !umask);
-            let _ = fs().chmod_fd(directory.as_fd(), mode.as_raw_mode());
+            let mode = crate::sys::mode(0o777 & !umask);
+            let _ = fs().chmod_fd(directory.as_fd(), crate::sys::raw_mode(mode.as_raw_mode()));
         }
     }
 
@@ -875,7 +900,7 @@ fn open_tree_dir(
     components: &[OsString],
     flags: OFlags,
 ) -> rustix::io::Result<OwnedFd> {
-    let path_flags = OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    let path_flags = crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC;
     let mut current: Option<OwnedFd> = None;
     let mut index = 0;
     while index < components.len() {
@@ -946,7 +971,7 @@ fn drain_tree_dir(
 /// of any non-directory when `files` is disabled.
 fn remove_tree(parent: BorrowedFd<'_>, name: &OsStr, files: bool) -> rustix::io::Result<bool> {
     let read_flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-    let path_flags = OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    let path_flags = crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC;
 
     let mut path = vec![name.to_os_string()];
     let mut pending: Vec<Vec<OsString>> = Vec::new();

@@ -53,11 +53,16 @@ glib-bridge = ["dep:futures-channel", "dep:gio", "dep:glib"]
 # V5 GLib loop on the interface thread: src/glib_loop/
 glib-loop = ["dep:glib"]
 
+# macOS drag-out: src/drag_out.rs (does nothing elsewhere)
+drag-out = ["dep:rune-objc", "dep:rune-transfer"]
+
 # Internal, not public API: P0's transfer substrate (src/transfer/), enabled by dnd, clipboard
 # and foreign-parent.
 _transfer = ["dep:libc", "dep:wayland-backend", "dep:wayland-client", "dep:wayland-protocols", "dep:wayland-protocols-wlr", "dep:x11rb", "x11rb/xfixes"]
 
-# Depends on `rune` only: never rune-kit, strata-kit or Strata (docs/workspace.md). Each shim's
+# Depends on `rune` only: never rune-kit, strata-kit or Strata (docs/workspace.md). The one
+# exception is drag-out, which reaches Rune's own AppKit drag session through two of Rune's
+# crates, pinned with it, until Rune can start one from an app's drag handler. Each shim's
 # optional dependencies go in its own block below, enabled with `dep:` from its feature.
 [dependencies]
 rune.workspace = true
@@ -81,6 +86,8 @@ futures-channel = { workspace = true, optional = true }
 gio = { workspace = true, optional = true }
 
 # glib-loop (V5)
+
+# drag-out: macOS only, in [target] at the end.
 
 # _transfer (P0)
 libc = { workspace = true, optional = true }
@@ -118,3 +125,8 @@ zbus = { workspace = true, features = ["tokio", "service"] }
 
 [lints]
 workspace = true
+
+# drag-out (macOS): Rune's AppKit drag session. Optional, enabled by the drag-out feature.
+[target.'cfg(target_os = "macos")'.dependencies]
+rune-objc = { workspace = true, optional = true }
+rune-transfer = { workspace = true, optional = true }

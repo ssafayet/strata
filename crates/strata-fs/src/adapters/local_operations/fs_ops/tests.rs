@@ -11,7 +11,8 @@ use std::{
     time::Duration,
 };
 
-use rustix::fs::{AtFlags, FileType, Mode, OFlags, StatxFlags};
+use crate::sys::StatxFlags;
+use rustix::fs::{AtFlags, FileType, Mode, OFlags};
 
 use super::{Entry, FsOps, OffMain, System};
 use crate::util::ui_thread::{self, Exception};
@@ -35,7 +36,7 @@ fn off_main_drop_and_ui_thread_seam_guard() {
 
         #[cfg(debug_assertions)]
         {
-            let folder = OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC;
+            let folder = crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC;
             let root = {
                 let _setup = ui_thread::allow(Exception::TestSetup);
                 System
@@ -46,12 +47,12 @@ fn off_main_drop_and_ui_thread_seam_guard() {
                 |f: fn(&rustix::fd::OwnedFd)| catch_unwind(AssertUnwindSafe(|| f(&root))).is_err();
             assert!(refused(|_| drop(System.open_path(
                 OsStr::new("/"),
-                OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+                crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
                 Mode::empty()
             ))));
             assert!(refused(|r| drop(System.open_at(
                 Entry::new(r, OsStr::new(".")),
-                OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+                crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
                 Mode::empty(),
                 None
             ))));
@@ -68,7 +69,7 @@ fn folder_stamp_and_chunked_getdents_listing() {
     let real = root.path().join("real");
     std::fs::create_dir(&real).expect("dir");
     std::os::unix::fs::symlink(&real, root.path().join("link")).expect("link");
-    let mount_id = rustix::fs::statx(rustix::fs::CWD, &real, AtFlags::empty(), StatxFlags::MNT_ID)
+    let mount_id = crate::sys::statx(rustix::fs::CWD, &real, AtFlags::empty(), StatxFlags::MNT_ID)
         .expect("mnt")
         .stx_mnt_id;
     let stamp = |p: &std::path::Path, sync| {

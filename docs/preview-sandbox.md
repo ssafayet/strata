@@ -7,6 +7,31 @@ directories (FHS, NixOS/Guix system profiles, and NixOS wrappers), not inherited
 `PATH`. The executed path is the search hit; its canonical target must sit under
 FHS, `/run/wrappers/bin`, `/nix/store`, or `/gnu/store`.
 
+## macOS
+
+On macOS, Seatbelt confines the same helpers: `/usr/bin/sandbox-exec`, on the sealed system
+volume, runs each one under a profile that denies everything by default. A helper may read
+the system's libraries, frameworks, and fonts, Strata's executable and its app bundle, the
+runtime its tools come from (Homebrew: `/opt/homebrew`, or `/usr/local` on Intel), the
+developer tools `/usr/bin/git` and its siblings hand off to, and the one file it was given.
+It may write only into its private output directory, and nothing else: no network, no other
+file. Plugin programs run under the same profile, reading only the file or workspace they
+were given; Seatbelt cannot mount, so they are handed host paths where bubblewrap would
+show `/input` or `/workspace`. The profiles live in `crates/strata-preview/src/sandbox/seatbelt.rs`.
+
+macOS has no `prlimit`, so Strata sets a helper's CPU time, file size, and core limits
+itself, as both soft and hard limits, through `strata --sandbox-limits` before the helper
+starts. macOS does not enforce address-space limits, so a watcher sums the physical
+footprint of the helper's process group, decoders included, and kills the group past the
+2 GiB the Linux limit allows. macOS has no Landlock, so it renders each browser job in its
+own sandbox instead of the pooled workers. Quick Look, in Apple's own sandboxed generators,
+draws still images, camera RAW, PDF and video thumbnails; everything else goes through these
+helpers, as on Linux.
+
+FFmpeg and the other tools come from Homebrew (`brew install ffmpeg`), and
+`STRATA_SANDBOX_PATH` and `STRATA_SANDBOX_ROOT` choose another prefix, which must be
+`/opt/homebrew`, `/usr/local`, or `/opt/local`, or a directory inside one of them.
+
 ## Packaging non-FHS runtimes
 
 Two kinds of configuration cover packages whose runtime does not live under

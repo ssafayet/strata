@@ -257,8 +257,9 @@ pub fn plugins_config_path() -> PathBuf {
 }
 
 /// Where bundled first-party plugins are looked for: `STRATA_BUNDLED_PLUGINS_DIR`, the installed
-/// `../share/strata/plugins` beside the executable, a source checkout's `data/plugins` in a
-/// development build, and `$XDG_DATA_DIRS/strata/plugins`.
+/// `../share/strata/plugins` beside the executable, a macOS app's `Contents/Resources/plugins`,
+/// a source checkout's `data/plugins` in a development build, and
+/// `$XDG_DATA_DIRS/strata/plugins`.
 pub fn bundled_plugins_dirs() -> Vec<PathBuf> {
     bundled_plugins_dirs_from(BundledSearch {
         env_override: std::env::var_os(BUNDLED_PLUGINS_ENV),
@@ -301,6 +302,10 @@ fn push_exe_relative_bundled_dirs(dirs: &mut Vec<PathBuf>, exe_path: &Path, sour
             dirs,
             installed_share.canonicalize().unwrap_or(installed_share),
         );
+    }
+    let app_resources = exe_dir.join("../Resources").join(PLUGINS_DIR_NAME);
+    if cfg!(target_os = "macos") && app_resources.is_dir() {
+        push_unique(dirs, app_resources.canonicalize().unwrap_or(app_resources));
     }
     if !source_checkout {
         return;

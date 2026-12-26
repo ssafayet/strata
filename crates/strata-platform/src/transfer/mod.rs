@@ -152,6 +152,9 @@ impl Transfer {
     ) -> Result<(Transfer, bool), Error> {
         let mut hub = lock(&HUB);
         if let Some(h) = hub.as_ref() {
+            if h.status.backend == APPKIT && !uses_appkit(owner) {
+                return Err(Error::Unsupported(Unsupported::NotLinux(APPKIT.to_owned())));
+            }
             h.windows.attach_owner(window.clone(), owner);
             return Ok((Transfer(h.clone()), false));
         }
@@ -159,6 +162,7 @@ impl Transfer {
             .with_raw_handle(|h| match h.as_raw() {
                 RawWindowHandle::Wayland(_) => Ok("wayland"),
                 RawWindowHandle::Xlib(_) | RawWindowHandle::Xcb(_) => Ok("x11"),
+                RawWindowHandle::AppKit(_) if uses_appkit(owner) => Ok(APPKIT),
                 other => Err(format!("{other:?}")),
             })
             .map_err(Error::WindowClosed)?
@@ -168,6 +172,7 @@ impl Transfer {
         let subs = Subscribers::default();
         let (backend, status) = match kind {
             "wayland" => wayland_backend(window, &windows, &subs, wants)?,
+            APPKIT => appkit_backend(),
             _ => (
                 Backend::X11(x11::X11::start(subs.clone())?),
                 Status {
@@ -459,6 +464,11 @@ impl Transfer {
     /// Sends a `wl_display.sync` barrier on winit's shared Wayland display while focused,
     /// invoking `on_done` on the UI thread once the compositor has processed earlier requests.
     pub(crate) fn sync_on_focused(&self, on_done: Box<dyn FnOnce() + Send>) -> bool {
+        if self.0.status.backend == APPKIT {
+            // The pasteboard takes a write at once: nothing is in flight to wait for.
+            on_done();
+            return true;
+        }
         self.shared().is_some_and(|c| c.sync_on_focused(on_done))
     }
 }
@@ -469,6 +479,43 @@ impl Transfer {
     pub(crate) fn before_shutdown(&self, f: BeforeShutdown) {
         lock(&self.0.before_shutdown).push(f);
     }
+}
+
+/// Whether a shim works over the macOS substrate: only the clipboard does.
+fn uses_appkit(owner: u8) -> bool {
+    #[cfg(feature = "clipboard")]
+    {
+        owner == windows::CLIPBOARD
+    }
+    #[cfg(not(feature = "clipboard"))]
+    {
+        let _ = owner;
+        false
+    }
+}
+
+/// The substrate's backend name for a macOS window.
+pub(crate) const APPKIT: &str = "appkit";
+
+/// macOS: no connection of the shim's own. The clipboard goes through Rune's, which writes the
+/// general pasteboard (`clipboard::hub`, the Rune route); drag and drop and foreign parenting
+/// are refused here, so callers take Rune's own instead.
+fn appkit_backend() -> (Backend, Status) {
+    (
+        Backend::Wayland {
+            shared: None,
+            own: None,
+            x11: None,
+        },
+        Status {
+            backend: APPKIT,
+            shared: false,
+            own: false,
+            data_control: None,
+            unsupported: None,
+            x11: false,
+        },
+    )
 }
 
 fn connect_shared(

@@ -69,7 +69,9 @@ pub(super) fn directory_walker(
         // Nested mounts are walked separately, never through both roots.
         .filter_entry(move |entry| {
             entry.depth() == 0
-                || !(boundaries.contains(entry.path()) || is_kernel_filesystem(entry.path()))
+                || !(boundaries.contains(entry.path())
+                    || is_kernel_filesystem(entry.path())
+                    || (!show_hidden && crate::sys::hidden_by_flag(entry.path())))
         });
     builder.build()
 }

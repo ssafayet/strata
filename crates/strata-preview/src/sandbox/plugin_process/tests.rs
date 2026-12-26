@@ -10,6 +10,11 @@ use std::{
 
 use super::*;
 
+// Seatbelt cannot mount, so macOS hands programs host paths.
+#[cfg(target_os = "macos")]
+mod macos;
+
+#[cfg(target_os = "linux")]
 fn args_of(command: &Command) -> Vec<String> {
     command
         .get_args()
@@ -17,6 +22,7 @@ fn args_of(command: &Command) -> Vec<String> {
         .collect()
 }
 
+#[cfg(target_os = "linux")]
 fn has_triple(args: &[String], triple: [&str; 3]) -> bool {
     args.windows(3).any(|window| window == triple)
 }
@@ -29,6 +35,8 @@ fn live_bwrap_available() -> bool {
     )
 }
 
+// bubblewrap's own command line.
+#[cfg(target_os = "linux")]
 #[test]
 fn bwrap_argv_enforces_isolation_binds_rewrites_paths_and_sanitizes_env() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -242,10 +250,13 @@ fn fails_closed_when_bwrap_runtime_root_or_prlimit_is_missing_or_cancelled() {
         prlimit: "/nonexistent-strata-prlimit".to_owned(),
         gdk_pixbuf_module_file: None,
     };
-    assert!(matches!(
-        run_sandboxed_with_bwrap(Some(Path::new("/bin/sh")), &missing_prlimit, &req, &cancel),
-        Err(PluginProcessError::SandboxUnavailable(_))
-    ));
+    // macOS limits programs with Strata itself rather than prlimit.
+    if runtime::USES_PRLIMIT {
+        assert!(matches!(
+            run_sandboxed_with_bwrap(Some(Path::new("/bin/sh")), &missing_prlimit, &req, &cancel),
+            Err(PluginProcessError::SandboxUnavailable(_))
+        ));
+    }
 
     let cancelled = Cancellation::default();
     cancelled.cancel();
@@ -258,6 +269,7 @@ fn fails_closed_when_bwrap_runtime_root_or_prlimit_is_missing_or_cancelled() {
 #[test]
 fn live_bwrap_reads_input_blocks_writes_hides_host_caps_output_and_enforces_timeout() {
     if !live_bwrap_available() {
+        eprintln!("SKIPPED: no live sandbox");
         return;
     }
 
@@ -362,6 +374,8 @@ fn live_bwrap_reads_input_blocks_writes_hides_host_caps_output_and_enforces_time
     assert!(cancel_started.elapsed() < Duration::from_secs(3));
 }
 
+// bubblewrap's own command line.
+#[cfg(target_os = "linux")]
 #[test]
 fn workspace_dir_scope_binds_chdir_rewrites_args_and_applies_host_env_after_filtering() {
     let tmp = tempfile::tempdir().expect("tempdir");

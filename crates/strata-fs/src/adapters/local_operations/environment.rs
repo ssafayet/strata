@@ -6,13 +6,14 @@ use super::{
     holders,
     native_fs::{self, opened_path},
 };
+use crate::sys::StatxFlags;
 use crate::{
     adapters::volume::{MountSite, MountTable, MountType, mount_watch},
     services::Holder,
 };
 use gio::prelude::*;
 use rustix::{
-    fs::{AtFlags, Mode, OFlags, StatxFlags},
+    fs::{Mode, OFlags},
     io::Errno,
 };
 use std::{
@@ -102,7 +103,8 @@ impl FsEnvironment for System {
             // Before Linux 5.8.
             None => {
                 let folder =
-                    rustix::fs::open(path, OFlags::PATH | OFlags::CLOEXEC, Mode::empty()).ok()?;
+                    crate::sys::open(path, crate::sys::O_PATH | OFlags::CLOEXEC, Mode::empty())
+                        .ok()?;
                 let real = opened_path(folder.as_fd()).ok()?;
                 let at = |table: &MountTable| table.mount_for(&real).map(|mount| mount.mount_id);
                 at(&mount_watch::latest()).or_else(|| at(&MountTable::current()))?
@@ -153,10 +155,10 @@ impl FsEnvironment for System {
 
     fn device_format(&self, fd: BorrowedFd<'_>) -> Result<Option<String>, Errno> {
         assert_off_main_thread();
-        let stat = rustix::fs::statx(
+        let stat = crate::sys::statx(
             fd,
             "",
-            AtFlags::EMPTY_PATH | AtFlags::STATX_DONT_SYNC,
+            crate::sys::AT_EMPTY_PATH | crate::sys::AT_STATX_DONT_SYNC,
             StatxFlags::empty(),
         )?;
         let record = format!(
@@ -197,10 +199,10 @@ fn mount_of(id: u64) -> Option<(MountType, MountSite)> {
 }
 
 fn mount_id(fd: BorrowedFd<'_>) -> Option<u64> {
-    rustix::fs::statx(
+    crate::sys::statx(
         fd,
         "",
-        AtFlags::EMPTY_PATH | AtFlags::STATX_DONT_SYNC,
+        crate::sys::AT_EMPTY_PATH | crate::sys::AT_STATX_DONT_SYNC,
         StatxFlags::MNT_ID,
     )
     .ok()

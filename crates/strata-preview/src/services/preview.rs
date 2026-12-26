@@ -278,10 +278,11 @@ pub fn guess_content_type(path: &Path) -> (String, bool) {
         return (content_type.to_owned(), false);
     }
     let (guessed, uncertain) = gio::content_type_guess(Some(path), None::<&[u8]>);
+    let guessed = crate::content_type::from_gio(&guessed);
     if !guessed.starts_with("image/") && crate::sandbox::raw_metadata::is_raw(path) {
         return ("image/x-dcraw".to_owned(), false);
     }
-    (guessed.to_string(), uncertain)
+    (guessed, uncertain)
 }
 
 pub fn refine_reported_content_type(reported: &str, name: &Path) -> String {
@@ -540,7 +541,7 @@ pub fn raw_video_stream_sample(sample: &[u8]) -> Option<&'static str> {
 
 fn content_type_from_bytes(sample: &[u8]) -> (String, bool) {
     let (content_type, uncertain) = gio::content_type_guess(None::<&Path>, Some(sample));
-    (content_type.to_string(), uncertain)
+    (crate::content_type::from_gio(&content_type), uncertain)
 }
 
 fn same_family(left: &PreviewContent, right: &PreviewContent) -> bool {
@@ -576,7 +577,7 @@ pub fn reconcile_with_sample(
         if is_visual {
             let bytes_agree = same_family(content, &bytes_family);
             let xml_image = matches!(content, PreviewContent::Image)
-                && gio::content_type_is_a(content_type, "application/xml");
+                && crate::content_type::is_a(content_type, "application/xml");
             if bytes_agree || xml_image {
                 return;
             }

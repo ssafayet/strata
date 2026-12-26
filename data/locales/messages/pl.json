@@ -1037,6 +1037,7 @@
   "Next tab": "Następna karta",
   "Open in a new tab": "Otwórz w nowej karcie",
   "Open in a new window": "Otwórz w nowym oknie",
+  "Open a new window": "Otwórz nowe okno",
   "Open or activate the focused item": "Otwórz lub aktywuj wybrany element",
   "Page down": "Strona w dół",
   "Page up": "Strona w górę",
@@ -1233,5 +1234,8 @@
   "%{count} table(s)": "Tabele: %{count}",
   "%{name} (view)": "%{name} (widok)",
   "Rows %{first}–%{last}": "Wiersze %{first}–%{last}",
-  "%{size} B page": "Strona %{size} B"
+  "%{size} B page": "Strona %{size} B",
+  "About %{app}": "O programie %{app}",
+  "Hide %{app}": "Ukryj %{app}",
+  "Quit %{app}": "Zakończ %{app}"
 }

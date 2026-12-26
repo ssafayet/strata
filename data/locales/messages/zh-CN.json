@@ -1037,6 +1037,7 @@
   "Next tab": "下一个标签页",
   "Open in a new tab": "在新标签页中打开",
   "Open in a new window": "在新窗口中打开",
+  "Open a new window": "打开新窗口",
   "Open or activate the focused item": "打开或激活当前项目",
   "Page down": "向下翻页",
   "Page up": "向上翻页",
@@ -1233,5 +1234,8 @@
   "%{count} table(s)": "%{count} 个表",
   "%{name} (view)": "%{name}（视图）",
   "Rows %{first}–%{last}": "第 %{first}–%{last} 行",
-  "%{size} B page": "页大小 %{size} B"
+  "%{size} B page": "页大小 %{size} B",
+  "About %{app}": "关于%{app}",
+  "Hide %{app}": "隐藏%{app}",
+  "Quit %{app}": "退出%{app}"
 }

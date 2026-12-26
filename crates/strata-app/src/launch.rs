@@ -359,6 +359,26 @@ fn preview_helper(arguments: &[OsString]) -> ExitCode {
     }
 }
 
+/// Starts Strata again with the `PATH` a login shell has, when the Dock or Finder started it
+/// with launchd's short one: Homebrew's tools, terminals, and custom actions' programs are then
+/// found, by Strata and by every program it starts. Runs before any thread exists; the new
+/// `PATH` is complete, so the second start goes on. `None` when there is nothing to add.
+#[cfg(target_os = "macos")]
+fn with_login_path(arguments: &[OsString]) -> Option<ExitCode> {
+    use std::os::unix::process::CommandExt;
+
+    let path =
+        strata_desktop::services::login_path::completed(std::env::var_os("PATH").as_deref())?;
+    let executable = std::env::current_exe().ok()?;
+    let error = std::process::Command::new(executable)
+        .args(arguments.iter().skip(1))
+        .env("PATH", path)
+        .exec();
+    // Starting again failed: go on with the short PATH rather than not at all.
+    eprintln!("Unable to start Strata with the login PATH: {error}");
+    None
+}
+
 pub fn run(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
     let arguments: Vec<OsString> = arguments.into_iter().collect();
     // Before anything else starts: a worker sets up no logging, settings or window.
@@ -367,6 +387,18 @@ pub fn run(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
     }
     if is_preview_helper(&arguments) {
         return preview_helper(&arguments[2..]);
+    }
+    // macOS has no prlimit, so a confined helper sets its own limits through Strata.
+    if arguments
+        .get(1)
+        .is_some_and(|argument| argument == sandbox_helper::limits::FLAG)
+    {
+        eprintln!("{}", sandbox_helper::limits::run(&arguments[2..]));
+        return ExitCode::FAILURE;
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(code) = with_login_path(&arguments) {
+        return code;
     }
     if let Some(code) = setup::run(&arguments) {
         return code;

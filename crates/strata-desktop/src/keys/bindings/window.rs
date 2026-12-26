@@ -2,6 +2,13 @@
 
 use crate::keys::{Binding, Command, Digits, Key, Modifiers};
 
+/// Ctrl+H, except on macOS, where ⌘H hides the application: there it is Finder's ⇧⌘.
+const SHOW_HIDDEN: Binding = if cfg!(target_os = "macos") {
+    Binding::ctrl_shift(Key::period)
+} else {
+    Binding::ctrl(Key::h)
+};
+
 catalog! {
     listed {
         COPY: Command "copy" = Binding::ctrl(Key::c);
@@ -29,11 +36,11 @@ catalog! {
         SEARCH: Command "search" = Binding::ctrl(Key::k);
         LOCATION: Command "location" = Binding::ctrl(Key::l);
         REFRESH: Command "refresh" = Binding::plain(Key::F5);
-        /// Menus show Ctrl+H in both maps.
+        /// Menus show Ctrl+H in both maps (Finder's ⇧⌘. on macOS).
         HIDDEN_FILES: Command "toggle_hidden_files" =>
-            default [Binding::ctrl(Key::h), Binding::ctrl(Key::period)],
+            default [SHOW_HIDDEN, Binding::ctrl(Key::period)],
             tenxer [
-                Binding::ctrl(Key::h),
+                SHOW_HIDDEN,
                 Binding::ctrl(Key::period),
                 Binding::plain(Key::period),
             ];
@@ -88,6 +95,8 @@ catalog! {
         // The 10xer map gives these keys to other commands or leaves them out.
         ADD_TO_SHELF: Command "add_to_shelf" = Binding::ctrl_shift(Key::s);
         DUPLICATE: Command "duplicate" = Binding::ctrl(Key::d);
+        // 10xer keeps Ctrl+N for the sidebar.
+        NEW_WINDOW: Command "new_window" = Binding::ctrl(Key::n);
         COPY_PATH: Command "copy_path" = Binding::plain(Key::y);
         PIN: Command "pin" = Binding::plain(Key::p);
         JUMP_TO_FOLDER: Command "jump_to_folder" = Binding::ctrl_shift(Key::k);

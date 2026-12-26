@@ -37,7 +37,6 @@ glib.workspace = true
 html5gum.workspace = true
 image.workspace = true
 kamadak-exif.workspace = true
-landlock.workspace = true
 libc.workspace = true
 mermaid-svg.workspace = true
 poppler.workspace = true
@@ -47,7 +46,6 @@ resvg.workspace = true
 rquickjs.workspace = true
 rust-i18n.workspace = true
 rustix.workspace = true
-seccompiler.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ssf-rs.workspace = true
@@ -56,6 +54,11 @@ tracing.workspace = true
 unrar = { workspace = true, optional = true }
 unrar_sys = { workspace = true, optional = true }
 zip.workspace = true
+
+# The preview sandbox's kernel confinement; macOS needs its own (docs/macos-port.md).
+[target.'cfg(target_os = "linux")'.dependencies]
+landlock.workspace = true
+seccompiler.workspace = true
 
 [dev-dependencies]
 strata-core = { workspace = true, features = ["test-support"] }

@@ -330,7 +330,7 @@ impl PreviewLoad {
     }
 
     fn adopt_plain_text_hint(&mut self) {
-        if gio::content_type_is_a(&self.content_type, "text/plain") {
+        if strata_preview::content_type::is_a(&self.content_type, "text/plain") {
             self.content = empty_text();
         } else if has_plain_text_extension(&self.entry.native_name) {
             self.content = empty_text();
@@ -339,7 +339,7 @@ impl PreviewLoad {
     }
 
     fn reads_as_plain_text(&self, content_type: &str, unix_mode: Option<u32>) -> bool {
-        gio::content_type_is_a(content_type, "text/plain")
+        strata_preview::content_type::is_a(content_type, "text/plain")
             || has_plain_text_extension(&self.entry.native_name)
             || is_non_executable_extensionless_dotfile(&self.entry.native_name, unix_mode)
     }

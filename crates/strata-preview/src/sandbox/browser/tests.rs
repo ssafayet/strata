@@ -441,7 +441,9 @@ fn decoder_cannot_reopen_or_mutate_a_read_only_source_descriptor() {
     .envs([(CHILD, "1"), ("PATH", "/usr/bin"), ("HOME", "/nonexistent")])
     .env("TMPDIR", scratch.path())
     .env("XDG_CACHE_HOME", scratch.path().join("cache"))
-    .stdin(Stdio::from(File::open(src.path()).expect("o")));
+    .stdin(std::process::Stdio::from(
+        File::open(src.path()).expect("o"),
+    ));
     for k in [
         "DISPLAY",
         "WAYLAND_DISPLAY",

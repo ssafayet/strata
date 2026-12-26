@@ -352,7 +352,7 @@ fn shm_byte_len(spec: BufferSpec) -> Result<usize, String> {
 }
 
 fn create_shm_file(byte_len: usize) -> Result<File, String> {
-    let fd = rustix::fs::memfd_create("strata-qa-screencopy", rustix::fs::MemfdFlags::CLOEXEC)
+    let fd = super::anonymous_file("strata-qa-screencopy")
         .map_err(|error| format!("cannot create screencopy memfd: {error}"))?;
     let file = File::from(fd);
     let len = u64::try_from(byte_len).map_err(|_| "screencopy buffer exceeds u64")?;

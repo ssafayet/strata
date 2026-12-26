@@ -264,6 +264,7 @@ fn restore_file_manager_at(
     Ok(restored)
 }
 
+#[cfg(target_os = "linux")]
 fn detected_nautilus() -> Option<String> {
     use gio::prelude::AppInfoExt as _;
 
@@ -275,6 +276,12 @@ fn detected_nautilus() -> Option<String> {
                 .is_some_and(|executable| glib::find_program_in_path(executable).is_some())
         })
         .map(str::to_owned)
+}
+
+/// Nautilus is a freedesktop.org file manager; other systems have none to restore.
+#[cfg(not(target_os = "linux"))]
+fn detected_nautilus() -> Option<String> {
+    None
 }
 
 fn restore_folder_handler(

@@ -35,7 +35,7 @@ use crate::{
         trash_support::{TrashError, TrashFailure},
         volume::{SillyNames, mount_watch},
     },
-    model::hidden_names::ForeignLeftover,
+    model::{Location, hidden_names::ForeignLeftover},
     services::{IdentityTraits, ItemIdentity},
 };
 
@@ -157,13 +157,21 @@ fn verify_trash(
             &crate::i18n::tr(NOT_MOVED_REASON),
         ));
     }
-    Ok(match pin.location() {
+    let location = pin.location();
+    #[cfg(target_os = "macos")]
+    if let Some(trashed) = location.as_deref().filter(|location| in_trash(location)) {
+        crate::adapters::macos_trash::record(path, trashed);
+    }
+    Ok(match location {
         Some(location) if !in_trash(&location) => trashed_instead(path),
         _ => Some(trashed_identity(stat, identity_at(fs(), at.dir))),
     })
 }
 
 fn in_trash(location: &Path) -> bool {
+    if cfg!(target_os = "macos") {
+        return Location::local(location).is_in_trash();
+    }
     trash_root_from_files_path(location).is_some_and(|root| {
         let name = root.file_name().map(OsStr::as_bytes).unwrap_or_default();
         name == b"Trash"

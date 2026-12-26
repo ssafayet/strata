@@ -162,9 +162,20 @@ const EXCHANGE_FILESYSTEMS: [u32; 8] = [
     0x4D44,      // vfat
 ];
 
+/// Apple's own filesystems, which take `renamex_np`'s `RENAME_SWAP`.
+#[cfg(target_os = "macos")]
+const APPLE_EXCHANGE_FILESYSTEMS: [u32; 2] = [
+    crate::sys::APFS_SUPER_MAGIC as u32,
+    crate::sys::HFSPLUS_SUPER_MAGIC as u32,
+];
+#[cfg(not(target_os = "macos"))]
+const APPLE_EXCHANGE_FILESYSTEMS: [u32; 0] = [];
+
 pub(super) fn fs_supports_exchange(fs: &dyn FsOps, dir: BorrowedFd<'_>) -> bool {
-    fs.statfs(dir)
-        .is_some_and(|stat| EXCHANGE_FILESYSTEMS.contains(&(stat.kind as u32)))
+    fs.statfs(dir).is_some_and(|stat| {
+        let kind = stat.kind as u32;
+        EXCHANGE_FILESYSTEMS.contains(&kind) || APPLE_EXCHANGE_FILESYSTEMS.contains(&kind)
+    })
 }
 
 pub(super) fn exchange_allowed_with<F: AsideFs>(fs: &F, dir: F::Dir<'_>) -> bool {

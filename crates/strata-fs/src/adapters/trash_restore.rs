@@ -91,7 +91,7 @@ pub(crate) struct RestoreContext {
 impl RestoreContext {
     pub(crate) async fn current() -> Self {
         Self {
-            home_trash_root: glib::user_data_dir().join("Trash"),
+            home_trash_root: home_trash_root(),
             uid: rustix::process::getuid().as_raw(),
             mounts: super::volume::mount_watch::fresh().await,
         }
@@ -775,6 +775,29 @@ pub(crate) fn absolute_original(trash_root: &Path, recorded: PathBuf) -> Option<
     lexically_normalize(&path)
 }
 
+#[cfg(not(target_os = "macos"))]
+fn home_trash_root() -> PathBuf {
+    glib::user_data_dir().join("Trash")
+}
+
+#[cfg(target_os = "macos")]
+fn home_trash_root() -> PathBuf {
+    super::macos_trash::home_trash()
+}
+
+/// A Trash's records and the folder its items are in: freedesktop.org's `info` and `files`,
+/// or on macOS, Strata's records for the Trash folder itself.
+pub(crate) fn trash_folders(trash_root: &Path) -> (PathBuf, PathBuf) {
+    #[cfg(target_os = "macos")]
+    if super::macos_trash::is_trash_folder(trash_root) {
+        return (
+            super::macos_trash::records_for(trash_root),
+            trash_root.to_path_buf(),
+        );
+    }
+    (trash_root.join("info"), trash_root.join("files"))
+}
+
 pub(crate) fn candidate_trash_roots(
     context: &RestoreContext,
     orig_path: Option<&Path>,
@@ -786,6 +809,11 @@ pub(crate) fn candidate_trash_roots(
         context.mounts.trash_scan_mounts().collect()
     };
     for mount in mounts {
+        // A volume's Trash on macOS, beside the freedesktop.org layouts.
+        if cfg!(target_os = "macos") {
+            let trashes = mount.join(".Trashes").join(context.uid.to_string());
+            roots.extend(Some(trashes).filter(|root| owned_folder(root, context.uid)));
+        }
         let per_user = mount.join(format!(".Trash-{}", context.uid));
         roots.extend(
             valid_shared_trash_dir(mount, context.uid)
@@ -828,6 +856,13 @@ fn trash_tree_root(trash_root: &Path) -> PathBuf {
 }
 
 pub(crate) fn trash_root_from_files_path(path: &Path) -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    if let Some(folder) = path
+        .parent()
+        .filter(|folder| super::macos_trash::is_trash_folder(folder))
+    {
+        return Some(folder.to_path_buf());
+    }
     let files = path.parent()?;
     if files.file_name()? != "files" {
         return None;
@@ -852,6 +887,13 @@ fn trash_root_from_info_path(path: &Path) -> Option<PathBuf> {
 }
 
 fn info_path_for_files_path(path: &Path) -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    if path
+        .parent()
+        .is_some_and(super::macos_trash::is_trash_folder)
+    {
+        return super::macos_trash::record_for(path);
+    }
     let name = path.file_name()?;
     let trash_root = trash_root_from_files_path(path)?;
     let mut info_name = name.as_bytes().to_vec();

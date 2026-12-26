@@ -264,3 +264,18 @@ fn recent_enumeration_and_removal_safety() {
     settle();
     assert!(file.path().exists() && backend.calls.borrow().len() == 2);
 }
+
+/// Removing from Recent deletes the registry's handle; a real file's address is refused, so a
+/// file never goes with it.
+#[test]
+fn removing_from_recent_never_deletes_a_file() {
+    let dir = tempfile::tempdir().expect("dir");
+    let file = dir.path().join("kept.txt");
+    std::fs::write(&file, b"kept").expect("file");
+    let uri = gio::File::for_path(&file).uri().to_string();
+    // A context of its own: other tests hold the default one.
+    let refused = crate::test_support::PrivateContext::new()
+        .block_on(super::super::recent::GioRecentRemovalBackend.delete(&uri));
+    assert!(refused.is_err());
+    assert!(file.exists());
+}

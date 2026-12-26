@@ -30,6 +30,8 @@ pub use mount_snapshot::{RemovableRoot, invalidate_mount_snapshot, with_mount_sn
 #[cfg(test)]
 pub(crate) use mounts::FAT32_MAX_FILE_SIZE;
 #[cfg(any(test, feature = "test-support"))]
+pub(crate) use mounts::read_host_mountinfo;
+#[cfg(any(test, feature = "test-support"))]
 pub use mounts::set_mountinfo_for_isolated_test;
 pub use mounts::{
     CoarseTimes, Family, FuseFormat, LONGEST_NAME_NTFS_3G_RENAMES_OVER, MountKey as TrashMountKey,

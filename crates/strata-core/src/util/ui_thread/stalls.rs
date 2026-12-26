@@ -23,7 +23,7 @@ pub fn start() {
     };
     let watched = Watched {
         context: glib::MainContext::default(),
-        thread: rustix::thread::gettid().as_raw_nonzero().get(),
+        thread: ui_thread_id(),
         limit,
     };
     if let Err(error) = watch(watched, Arc::default(), |line| tracing::warn!("{line}")) {
@@ -88,6 +88,17 @@ pub(super) fn watch(
             }
         })
         .map(drop)
+}
+
+#[cfg(target_os = "linux")]
+fn ui_thread_id() -> i32 {
+    rustix::thread::gettid().as_raw_nonzero().get()
+}
+
+/// Off Linux there is no `/proc/self/task` to sample, so the id only labels the thread.
+#[cfg(not(target_os = "linux"))]
+fn ui_thread_id() -> i32 {
+    0
 }
 
 fn sample(thread: i32) -> String {
@@ -421,5 +432,6 @@ const NAMES: &[(u64, &str)] = &[
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
 const NAMES: &[(u64, &str)] = &[];
 
-#[cfg(test)]
+/// The samples these tests decode come from `/proc/self/task`, which only Linux has.
+#[cfg(all(test, target_os = "linux"))]
 mod tests;

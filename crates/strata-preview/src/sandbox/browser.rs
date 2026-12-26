@@ -8,7 +8,6 @@ use std::{
     io,
     os::unix::{fs::MetadataExt, net::UnixStream},
     path::{Path, PathBuf},
-    process::Stdio,
     sync::{
         Arc, Condvar, Mutex, OnceLock,
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -20,10 +19,20 @@ use super::{Cancellation, ParseOperation, metadata::MediaMetadata};
 use crate::services::ModelFormat;
 use wire::{Operation, Response};
 
+// The worker and its fork and namespace setup run only inside bubblewrap.
+#[cfg(target_os = "linux")]
 mod process;
 pub(crate) mod wire;
+#[cfg(target_os = "linux")]
 mod worker;
+#[cfg(target_os = "linux")]
 pub use worker::run;
+
+/// Off Linux the worker has no confinement to run under, so it refuses to start.
+#[cfg(not(target_os = "linux"))]
+pub fn run(_decoder: fn(&Path, Operation) -> Response) -> Result<(), String> {
+    Err(super::no_sandbox_on_this_system())
+}
 
 const CACHE_ENTRIES: usize = 64;
 const THUMB_CACHE_MAX_BYTES: usize = 8 * 1024 * 1024;
@@ -246,7 +255,7 @@ fn acquire_cache_entry(
     (entry, cache.max_bytes)
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 fn cache_entry(cache: &Mutex<Cache>, key: FileKey, operation: Operation) -> Arc<Mutex<Cached>> {
     acquire_cache_entry(cache, key, operation).0
 }
@@ -541,7 +550,7 @@ fn request_held(
     operation: Operation,
     cancellation: &Cancellation,
 ) -> Result<ResultParts, String> {
-    let file = open_source(path).map_err(|e| crate::error_text::io_error_message(&e))?;
+    let file = open_source(path)?;
     let key = FileKey::read(path, &file).map_err(|e| crate::error_text::io_error_message(&e))?;
     let metadata_only = matches!(
         operation,
@@ -595,7 +604,54 @@ fn request_held(
     result
 }
 
-fn open_source(path: &Path) -> io::Result<File> {
+#[cfg(target_os = "linux")]
+fn open_source(path: &Path) -> Result<File, String> {
+    open_regular(path).map_err(|e| crate::error_text::io_error_message(&e))
+}
+
+/// Opened without blocking, so a FIFO cannot hang the request, and only if it is a regular file.
+#[cfg(target_os = "macos")]
+fn open_source(path: &Path) -> Result<File, String> {
+    use rustix::fs::{FileType, Mode, OFlags, fstat, open};
+    let opened = || -> io::Result<File> {
+        let file = open(
+            path,
+            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
+            Mode::empty(),
+        )?;
+        if FileType::from_raw_mode(fstat(&file)?.st_mode) != FileType::RegularFile {
+            return Err(io::Error::other("Browser input is not a regular file"));
+        }
+        Ok(File::from(file))
+    };
+    opened().map_err(|e| crate::error_text::io_error_message(&e))
+}
+
+/// Only a sandboxed worker reads the source, and this system has none.
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn open_source(_path: &Path) -> Result<File, String> {
+    Err(super::no_sandbox_on_this_system())
+}
+
+/// The path a one-shot sandbox opens for `file`: the one it was opened at, not a name that has
+/// since been reused.
+#[cfg(target_os = "linux")]
+fn source_path(file: &File) -> io::Result<PathBuf> {
+    use std::os::fd::AsRawFd;
+    Ok(PathBuf::from(format!("/proc/self/fd/{}", file.as_raw_fd())))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn source_path(file: &File) -> io::Result<PathBuf> {
+    Ok(PathBuf::from(
+        rustix::fs::getpath(file)?
+            .into_string()
+            .map_err(io::Error::other)?,
+    ))
+}
+
+#[cfg(target_os = "linux")]
+fn open_regular(path: &Path) -> io::Result<File> {
     use rustix::fs::{FileType, Mode, OFlags, fstat, open};
     use std::os::fd::AsRawFd;
     // O_PATH inspects special files without opening a device or blocking on a
@@ -680,11 +736,17 @@ pub enum WorkerSupport {
 pub fn worker_support() -> WorkerSupport {
     static LANDLOCK_SUPPORTED: OnceLock<bool> = OnceLock::new();
     let landlock = *LANDLOCK_SUPPORTED.get_or_init(|| {
-        let supported = worker::supported();
-        if !supported {
-            tracing::warn!("Landlock ABI 3 unavailable; retaining one-shot sandboxes");
+        #[cfg(target_os = "linux")]
+        {
+            let supported = worker::supported();
+            if !supported {
+                tracing::warn!("Landlock ABI 3 unavailable; retaining one-shot sandboxes");
+            }
+            supported
         }
-        supported
+        // Landlock is Linux's; elsewhere there are no workers to warn about.
+        #[cfg(not(target_os = "linux"))]
+        false
     });
     if !landlock {
         WorkerSupport::LandlockUnavailable
@@ -958,10 +1020,9 @@ impl Worker {
         match self {
             Self::Persistent(worker) => worker.execute(file, operation, cancellation),
             Self::OneShot => {
-                use std::os::fd::AsRawFd;
                 let operation = parse_operation(operation);
                 let output = super::parse(
-                    Path::new(&format!("/proc/self/fd/{}", file.as_raw_fd())),
+                    &source_path(file)?,
                     operation.clone(),
                     256,
                     super::MediaPreviewBackend::Software,
@@ -995,17 +1056,23 @@ struct ProcessWorker {
     _snapshot: super::PrivateOutput,
 }
 
+#[cfg_attr(
+    not(target_os = "linux"),
+    expect(dead_code, reason = "only Linux starts pooled workers")
+)]
 enum Startup {
     Ready(ProcessWorker),
     NamespacesRestricted,
 }
 
+#[cfg(target_os = "linux")]
 #[derive(Debug, PartialEq)]
 enum Readiness {
     Ready,
     NamespacesRestricted,
 }
 
+#[cfg(target_os = "linux")]
 fn read_readiness(socket: &mut impl io::Read) -> io::Result<Readiness> {
     let mut byte = [0];
     socket.read_exact(&mut byte)?;
@@ -1019,6 +1086,7 @@ fn read_readiness(socket: &mut impl io::Read) -> io::Result<Readiness> {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn handshake_failure(child: &mut super::Renderer, error: &io::Error) -> String {
     super::terminate(child);
     tracing::warn!(%error, report = %child.info_report(), "browser sandbox handshake failed");
@@ -1086,6 +1154,13 @@ impl ProcessWorker {
         result.recv().map_err(io::Error::other)?
     }
 
+    /// Pooled workers rely on Landlock and seccomp, so other systems render each job on its own.
+    #[cfg(not(target_os = "linux"))]
+    fn spawn_on_launcher() -> io::Result<Startup> {
+        Err(io::Error::other(super::no_sandbox_on_this_system()))
+    }
+
+    #[cfg(target_os = "linux")]
     fn spawn_on_launcher() -> io::Result<Startup> {
         let snapshot = super::PrivateOutput::create()?;
         let executable = super::resolve_renderer_executable(
@@ -1097,8 +1172,7 @@ impl ProcessWorker {
         let (mut socket, child_socket) = UnixStream::pair()?;
         socket.set_read_timeout(Some(super::WALL_TIME_LIMIT))?;
         socket.set_write_timeout(Some(super::WALL_TIME_LIMIT))?;
-        let bwrap = crate::trusted_command::resolve_unprivileged("bwrap")
-            .map_err(|error| io::Error::other(super::sandbox_unavailable(&error)))?;
+        let bwrap = super::launcher().map_err(io::Error::other)?;
         let mut command = super::runtime_command(&bwrap, true);
         command
             .args(["--ro-bind"])
@@ -1124,9 +1198,11 @@ impl ProcessWorker {
                 "/app/strata",
                 "--browser-worker",
             ])
-            .stdin(Stdio::from(std::os::fd::OwnedFd::from(child_socket)))
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stdin(std::process::Stdio::from(std::os::fd::OwnedFd::from(
+                child_socket,
+            )))
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
         let mut child = super::spawn_renderer(&mut command)?;
         // The command still owns the supervisor's socket end, which would hide
         // an early exit until the read timeout.
@@ -1154,7 +1230,7 @@ impl ProcessWorker {
         cancellation: &Cancellation,
     ) -> io::Result<Response> {
         use io::Read;
-        let (read, write) = rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC)?;
+        let (read, write) = super::process::cloexec_pipe()?;
         let deadline = Instant::now() + super::WALL_TIME_LIMIT;
         wire::send(&self.socket, file, &write, operation)?;
         drop(write);
@@ -1236,5 +1312,6 @@ impl Drop for ProcessWorker {
     }
 }
 
-#[cfg(test)]
+/// The worker pool runs only inside bubblewrap; off Linux `sandbox::tests` covers the refusal.
+#[cfg(all(test, target_os = "linux"))]
 mod tests;

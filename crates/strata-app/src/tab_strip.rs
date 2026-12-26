@@ -13,7 +13,7 @@ use strata_components::{
 use strata_core::{i18n::tr, model::Location};
 use strata_desktop::{
     keys::{
-        Keys, Modifiers,
+        Keys,
         bindings::{TAB_NEW, TAB_NUMBERS},
     },
     settings::Preferences,
@@ -197,13 +197,7 @@ fn build(app: &App, close: Option<El>, frame: &mut Frame<'_, App>) -> Option<El>
 }
 
 fn badges_shown(app: &App) -> bool {
-    let mods = shell::held_modifiers(app);
-    let mut held = Modifiers::empty();
-    held.set(Modifiers::SHIFT_MASK, mods.shift);
-    held.set(Modifiers::CONTROL_MASK, mods.ctrl || mods.cmd);
-    held.set(Modifiers::ALT_MASK, mods.alt);
-    held.set(Modifiers::SUPER_MASK, mods.logo);
-    held == TAB_NUMBERS.modifiers()
+    crate::commands::held(shell::held_modifiers(app)) == TAB_NUMBERS.modifiers()
 }
 
 #[cfg(test)]
@@ -250,9 +244,10 @@ fn icon(location: Option<&Location>, home: &Location) -> IconName {
         Some(location) if location == home => IconName::Home,
         Some(location) if location.native_path() == Some(Path::new("/")) => IconName::Drive,
         Some(location)
-            if location
-                .uri_value()
-                .is_some_and(|uri| uri.starts_with("trash://")) =>
+            if location.is_trash_root()
+                || location
+                    .uri_value()
+                    .is_some_and(|uri| uri.starts_with("trash://")) =>
         {
             IconName::Trash
         }

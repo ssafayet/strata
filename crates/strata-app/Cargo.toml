@@ -56,7 +56,7 @@ strata-desktop = { workspace = true, features = ["xkb-keys"] }
 strata-fs.workspace = true
 strata-kit.workspace = true
 strata-luau.workspace = true
-strata-platform = { workspace = true, features = ["clipboard", "dnd", "foreign-parent", "glib-loop", "single-instance"] }
+strata-platform = { workspace = true, features = ["clipboard", "dnd", "drag-out", "foreign-parent", "glib-loop", "single-instance"] }
 strata-plugin-ir.workspace = true
 strata-preview.workspace = true
 futures-lite.workspace = true
@@ -78,6 +78,11 @@ wayland-client = { workspace = true, optional = true }
 wayland-protocols-misc = { workspace = true, features = ["client"], optional = true }
 wayland-protocols-wlr = { workspace = true, features = ["client"], optional = true }
 xkbcommon = { workspace = true, optional = true }
+
+# macOS: Rune's native Metal renderer (no CPU-only fallback there) and AppKit's standard Edit
+# menu. Linux keeps the workspace feature set (docs/macos-port.md).
+[target.'cfg(target_os = "macos")'.dependencies]
+rune = { workspace = true, features = ["metal-backend", "macos-standard-menus"] }
 
 [dev-dependencies]
 rune = { workspace = true, features = ["embedded-fonts", "devtools"] }

@@ -1037,6 +1037,7 @@
   "Next tab": "次のタブ",
   "Open in a new tab": "新しいタブで開く",
   "Open in a new window": "新しいウィンドウで開く",
+  "Open a new window": "新しいウィンドウを開く",
   "Open or activate the focused item": "フォーカス中の項目を開く / 実行",
   "Page down": "1 ページ下へ",
   "Page up": "1 ページ上へ",
@@ -1233,5 +1234,8 @@
   "%{count} table(s)": "%{count} テーブル",
   "%{name} (view)": "%{name}（ビュー）",
   "Rows %{first}–%{last}": "%{first}～%{last} 行目",
-  "%{size} B page": "ページ %{size} B"
+  "%{size} B page": "ページ %{size} B",
+  "About %{app}": "%{app}について",
+  "Hide %{app}": "%{app}を非表示",
+  "Quit %{app}": "%{app}を終了"
 }

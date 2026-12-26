@@ -32,6 +32,7 @@ use heard::{Asked, Heard, Span, Stamp, span};
 pub(crate) use menu_key::view_keys;
 pub(crate) use owners::{Holds, Situation};
 use owners::{Reach, reach};
+pub(crate) use press::held;
 #[cfg(feature = "qa")]
 pub(crate) use press::{Origin, XKey};
 

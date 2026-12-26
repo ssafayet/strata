@@ -42,7 +42,7 @@ pub(crate) fn symlink_kind(path: &Path) -> EntryKind {
     link_target_kind(
         fs::metadata(path)
             .ok()
-            .map(|metadata| FileType::from_raw_mode(metadata.mode())),
+            .map(|metadata| crate::sys::file_type(metadata.mode())),
     )
 }
 

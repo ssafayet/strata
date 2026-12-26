@@ -33,6 +33,8 @@ enum ExecStyle {
     Separator,
     Flag(&'static str),
     Direct,
+    /// Runs one script it is given, and no other command line.
+    ScriptOnly,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,6 +132,30 @@ const KNOWN_TERMINALS: &[KnownTerminal] = &[
     },
 ];
 
+/// macOS's Terminal, through `open`, when no terminal is on `PATH` (an app started from the
+/// Dock or Finder has only the system's). It opens a folder or runs a script.
+const MACOS_TERMINAL: KnownTerminal = KnownTerminal {
+    program: "/usr/bin/open",
+    leading: &["-a", "Terminal"],
+    directory: DirectoryStyle::Joined(""),
+    exec: ExecStyle::ScriptOnly,
+};
+
+#[cfg(test)]
+thread_local! {
+    /// Tests never start the real Terminal, except a test that turns this on for its thread.
+    pub(crate) static SYSTEM_TERMINAL_IN_TESTS: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+fn system_terminal() -> Option<&'static KnownTerminal> {
+    #[cfg(test)]
+    if !SYSTEM_TERMINAL_IN_TESTS.get() {
+        return None;
+    }
+    cfg!(target_os = "macos").then_some(&MACOS_TERMINAL)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Emulator {
     program: OsString,
@@ -163,10 +189,13 @@ impl Emulator {
         if let Some(explicit) = explicit_terminal(path_var, terminal_var) {
             return Some(explicit);
         }
-        KNOWN_TERMINALS.iter().find_map(|known| {
-            find_on_path(path_var, known.program)
-                .map(|program| Self::known(program, known, path_var))
-        })
+        KNOWN_TERMINALS
+            .iter()
+            .chain(system_terminal())
+            .find_map(|known| {
+                find_on_path(path_var, known.program)
+                    .map(|program| Self::known(program, known, path_var))
+            })
     }
 
     fn known(program: OsString, known: &KnownTerminal, path_var: Option<&OsStr>) -> Self {
@@ -230,9 +259,21 @@ impl Emulator {
             ExecStyle::Flag(flag) => {
                 command.arg(flag);
             }
-            ExecStyle::Direct => {}
+            ExecStyle::Direct | ExecStyle::ScriptOnly => {}
         }
         command.args(argv);
+        command
+    }
+
+    /// Whether this terminal runs only a script it is given, not a command line.
+    pub(crate) fn runs_scripts_only(&self) -> bool {
+        self.exec == ExecStyle::ScriptOnly
+    }
+
+    /// Runs `script` in a new terminal window, for a terminal that takes no command line.
+    pub(crate) fn script_command(&self, script: &Path) -> Command {
+        let mut command = self.base(None);
+        command.arg(script);
         command
     }
 

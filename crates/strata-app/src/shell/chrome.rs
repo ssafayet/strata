@@ -13,12 +13,12 @@ use strata_desktop::keys::{
     Keys,
     bindings::{ESCAPE, SEARCH, TAB_NEW},
 };
-use strata_kit::icons::IconName;
+use strata_kit::{icons::IconName, look::Look};
 
 use super::{
     activity_label, close_guard, follow_look_tx, live_keys, modifiers, preferences, presence,
     shown_view, siblings, sync_backdrop_from_cx, sync_reduced_motion_from_cx,
-    sync_text_scale_from_cx, transparency, window_id,
+    sync_system_dark_from_cx, sync_text_scale_from_cx, transparency, window_id,
 };
 use crate::{
     App, buttons,
@@ -58,6 +58,9 @@ pub(crate) fn close_window(app: &mut App, tx: &mut Tx) {
     let last = crate::host::windowed::is_last_window(window_id(app));
     if let Some(refusal) = close_guard::refusal(app, last) {
         close_guard::tell(app, refusal);
+        return;
+    }
+    if crate::host::parking::park(app) {
         return;
     }
     #[cfg(test)]
@@ -273,7 +276,15 @@ const TRAILING: [Button; 4] = [
 ];
 
 /// The window buttons enabled by the user's preferences (or the desktop session's default).
+/// None on macOS, where the window's own traffic lights stand in for them.
 fn configured_window_buttons(app: &App) -> WindowButtons {
+    if cfg!(target_os = "macos") {
+        return WindowButtons {
+            minimize: false,
+            maximize: false,
+            close: false,
+        };
+    }
     let prefs = preferences(app);
     WindowButtons {
         minimize: prefs.window_show_minimize,
@@ -374,9 +385,9 @@ fn build_activity_indicator(app: &App) -> Option<El> {
     )
 }
 
-fn chooser_bar(app: &App, location: Option<El>) -> El {
+fn chooser_bar(app: &App, location: Option<El>, controls_inset: f32) -> El {
     let look = &app.look;
-    let mut header = Header::new("header", look);
+    let mut header = Header::new("header", look).controls_inset(controls_inset);
     if !app.chooser.is_confined() {
         header = header.leading(build_header_action(app, &LEADING));
     }
@@ -457,13 +468,15 @@ fn build_header_pills(app: &App) -> Vec<El> {
 }
 
 /// The header, with the location slot's element in its middle.
-fn bar(app: &App, chrome: &WindowChrome, location: Option<El>) -> El {
+fn bar(app: &App, chrome: &WindowChrome, location: Option<El>, controls_inset: f32) -> El {
     if app.browser.is_chooser_mode() {
-        return chooser_bar(app, location);
+        return chooser_bar(app, location, controls_inset);
     }
     let look = &app.look;
     let labels = &app.window.labels;
-    let header = Header::new("header", look).leading(build_header_action(app, &LEADING));
+    let header = Header::new("header", look)
+        .controls_inset(controls_inset)
+        .leading(build_header_action(app, &LEADING));
     let pills = build_header_pills(app);
     let header = match (location, pills.is_empty()) {
         (Some(location), true) => header.center(location),
@@ -697,6 +710,32 @@ fn tab_switched(app: &App) -> bool {
     mounted_at == commit
 }
 
+/// macOS draws its traffic lights over the header (`host::windowed`), and resizes the window
+/// itself; elsewhere the window is borderless and Strata draws both.
+pub(crate) const HAS_SYSTEM_TITLEBAR: bool = cfg!(target_os = "macos");
+
+/// The chrome the window's frame line follows: none where the system draws the frame.
+fn frame_chrome(chrome: WindowChrome) -> WindowChrome {
+    if HAS_SYSTEM_TITLEBAR {
+        WindowChrome {
+            decoration_mode: rune::DecorationMode::Server,
+            ..chrome
+        }
+    } else {
+        chrome
+    }
+}
+
+/// Sizes the system titlebar to the header and returns the room its controls take at the
+/// header's leading edge.
+fn system_titlebar(look: &Look, cx: &mut Cx<App>) -> f32 {
+    if !HAS_SYSTEM_TITLEBAR {
+        return 0.0;
+    }
+    cx.titlebar_height(Header::height(look));
+    cx.chrome_insets().leading
+}
+
 pub(crate) fn view(app: &App, cx: &mut Cx<App>) -> El {
     // A label drawn in this run reads the map and type-to-search as they are now.
     live_keys(app);
@@ -712,14 +751,23 @@ pub(crate) fn view(app: &App, cx: &mut Cx<App>) -> El {
     frame.cx.help_look(look.help_look_in(app.window.size.0));
     let chrome = WindowChrome::from_cx(frame.cx, app.window.active);
     app.window.chrome.set(chrome);
+    let controls_inset = system_titlebar(look, frame.cx);
     sync_backdrop_from_cx(app, frame.cx);
     sync_text_scale_from_cx(app, frame.cx);
     sync_reduced_motion_from_cx(app, frame.cx);
+    sync_system_dark_from_cx(app, frame.cx);
     let placed =
         strata_components::key_preview::with_modal_key_preview(commands::key_preview, || {
             Placed::build(app, &chrome, frame)
         });
-    let bar = bar(app, &chrome, placed.location);
+    let bar = bar(app, &chrome, placed.location, controls_inset);
+    // macOS keeps the header on top, where the traffic lights are, and puts tabs below it as
+    // Finder does.
+    let (tabs_above, tabs_below) = if HAS_SYSTEM_TITLEBAR {
+        (None, placed.tabs)
+    } else {
+        (placed.tabs, None)
+    };
     let mut tab = col()
         .key(format!("tab-{}", app.window.here.key.0))
         .transition(rune::Transition::none())
@@ -727,6 +775,7 @@ pub(crate) fn view(app: &App, cx: &mut Cx<App>) -> El {
         .grow(1.0)
         .min_h(0.0)
         .child(bar)
+        .children(tabs_below)
         .child(body(app, placed.sidebar, placed.files))
         .children(placed.footer)
         .children(placed.anchors);
@@ -736,12 +785,12 @@ pub(crate) fn view(app: &App, cx: &mut Cx<App>) -> El {
     let content = col()
         .w_full()
         .h_full()
-        .children(placed.tabs)
+        .children(tabs_above)
         .children(crate::dnd::keep_alive(app))
         .child(tab);
     let window = header::resize_bands(
-        header::frame("window-frame", content, look, &chrome),
-        true,
+        header::frame("window-frame", content, look, &frame_chrome(chrome)),
+        !HAS_SYSTEM_TITLEBAR,
         &chrome,
     );
     rune_kit::root(window, layer)

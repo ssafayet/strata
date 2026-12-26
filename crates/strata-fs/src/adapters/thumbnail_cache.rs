@@ -123,6 +123,14 @@ fn shared_cache_dir() -> Option<PathBuf> {
     if let Some(dir) = cache_dir_override() {
         return Some(dir);
     }
+    // No other macOS application reads the freedesktop.org thumbnail cache.
+    if cfg!(target_os = "macos") {
+        return Some(
+            strata_core::storage::cache_directory()
+                .join("thumbnails")
+                .join("large"),
+        );
+    }
     let base = std::env::var_os("XDG_CACHE_HOME")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)

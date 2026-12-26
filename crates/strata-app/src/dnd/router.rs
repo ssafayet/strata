@@ -20,7 +20,8 @@ use super::{
     adapter::{
         action_to_p1, drag_item, encode_uri_list, offer_of_p1, point_of_p1, set_running, target_of,
     },
-    drag::{Change, Gesture, Hit, InWindowDrag, Launch, TailProbe},
+    drag::{Change, EndFn, Gesture, Hit, InWindowDrag, Launch, TailProbe},
+    handoff,
     registry::{self, Landing, PointZone, Probe, Registry, scoped_id},
 };
 use crate::{App, shell};
@@ -39,6 +40,8 @@ struct Core {
     serial: Cell<u64>,
     swallow_until_up: Cell<bool>,
     source_pressed: Cell<Option<[f32; 2]>>,
+    /// What runs when the system drag a drag was handed to ends.
+    handed_off: RefCell<Option<EndFn>>,
 }
 
 impl Default for Wiring {
@@ -58,6 +61,7 @@ impl Wiring {
             serial: Cell::new(0),
             swallow_until_up: Cell::new(false),
             source_pressed: Cell::new(None),
+            handed_off: RefCell::new(None),
         }))
     }
 
@@ -212,7 +216,7 @@ impl Wiring {
                 self.remember(gesture);
                 false
             }
-            Phase::Move => self.phase_moved(gesture, tx),
+            Phase::Move => self.phase_moved(app, gesture, tx),
             Phase::Up => {
                 *self.0.phase.borrow_mut() = None;
                 self.release(app, d, tx)
@@ -220,12 +224,12 @@ impl Wiring {
         }
     }
 
-    fn phase_moved(&self, gesture: Gesture<'_>, tx: &mut Tx) -> bool {
+    fn phase_moved(&self, app: &mut App, gesture: Gesture<'_>, tx: &mut Tx) -> bool {
         if self.swallowing() {
             return true;
         }
         if self.is_dragging() {
-            self.move_to(gesture.drag.window_point(), tx);
+            self.follow(app, gesture.drag, tx);
             return true;
         }
         self.remember(gesture);
@@ -394,6 +398,57 @@ impl Wiring {
                 me.landed(app, Hit { serial: seq, path }, tx);
             },
         );
+    }
+
+    /// Follows the pointer of a drag under way, or hands the drag to the system once it leaves
+    /// the window.
+    fn follow(&self, app: &mut App, d: &Drag, tx: &mut Tx) {
+        let at = d.window_point();
+        if !(handoff::AVAILABLE
+            && handoff::outside(app.window_size(), at)
+            && self.hand_off(app, at, tx))
+        {
+            self.move_to(at, tx);
+        }
+    }
+
+    /// Ends the in-window drag and starts a system drag of its files under the pointer at `at`.
+    /// False, leaving the drag in the window, when it carries nothing other apps can take.
+    fn hand_off(&self, app: &mut App, at: [f32; 2], tx: &mut Tx) -> bool {
+        let item = self
+            .0
+            .in_window
+            .borrow()
+            .as_ref()
+            .and_then(|drag| handoff::item(&drag.payload));
+        let window = shell::window_handle(app).cloned();
+        let handle = crate::host::windowed::handle_of(shell::window_id(app));
+        let (Some(item), Some(window), Some(handle)) = (item, window, handle) else {
+            return false;
+        };
+        let Some(drag) = self.0.in_window.borrow_mut().take() else {
+            return false;
+        };
+        self.leave_landing(app, &drag, tx);
+        // AppKit owns the pointer until the drop: Rune's held press ends, cancelled, now.
+        self.0.swallow_until_up.set(true);
+        tx.cancel_pointer();
+        *self.0.handed_off.borrow_mut() = drag.on_end;
+        strata_platform::drag_out::begin(&window, item, at, move |outcome| {
+            handle.update_if(move |app: &mut App, tx: &mut Tx| {
+                app.dnd.wiring.clone().handed_off_ended(app, outcome, tx);
+                true
+            });
+        });
+        true
+    }
+
+    fn handed_off_ended(&self, app: &mut App, outcome: DragOutcome, tx: &mut Tx) {
+        set_running(None);
+        let end = self.0.handed_off.borrow_mut().take();
+        if let Some(end) = end {
+            end(app, outcome, tx);
+        }
     }
 
     pub(crate) fn modifiers_changed(&self, mods: rune::Mods, tx: &mut Tx) {
@@ -654,7 +709,7 @@ impl Wiring {
         match d.phase {
             Phase::Down => {}
             Phase::Move if !self.swallowing() && self.is_dragging() => {
-                self.move_to(d.window_point(), tx);
+                self.follow(app, d, tx);
             }
             Phase::Move => {}
             Phase::Up => {
@@ -690,7 +745,7 @@ impl OffscreenSource {
             return;
         }
         if wiring.is_dragging() {
-            wiring.move_to(d.window_point(), tx);
+            wiring.follow(app, d, tx);
             return;
         }
         if !self.past_slop(d) {

@@ -33,6 +33,9 @@ use crate::{
     startup::{APPLICATION_ID, UiThread},
 };
 
+#[cfg(target_os = "macos")]
+const INITIAL_TITLEBAR_HEIGHT: f32 = 40.0;
+
 #[cfg(test)]
 mod tests;
 
@@ -73,6 +76,34 @@ pub(super) fn pump(app: &mut App, tx: &mut Tx) -> bool {
 }
 
 static WINDOW_PRESENTED_ARMED: AtomicBool = AtomicBool::new(false);
+/// Whether a window of the process has shown a frame.
+static WINDOW_PRESENTED: AtomicBool = AtomicBool::new(false);
+
+/// Files and folders the system opened with Strata. Those that launched it arrive before its
+/// first window shows: that window opens the first of them instead of the folder it started
+/// in, and each other one opens a window of its own.
+#[cfg(target_os = "macos")]
+fn files_opened(app: &mut App, paths: &[std::path::PathBuf], _: &mut Tx) {
+    let mut openings = application::openings_for_files(paths).into_iter();
+    // A parked window opens the first of them, and shows again.
+    let parked = super::parking::is_parked(app);
+    if parked || !WINDOW_PRESENTED.load(Ordering::Relaxed) {
+        match openings.next() {
+            Some(application::Opening::Argument(location)) => {
+                application::open_argument(app, location)
+            }
+            Some(application::Opening::Unavailable(target)) => {
+                application::open_unavailable(app, target)
+            }
+            _ => {}
+        }
+    }
+    application::queue_openings(openings);
+    let _ = open_asked(app);
+    if parked {
+        super::parking::unpark(app);
+    }
+}
 
 fn note_window_presented(tx: &mut Tx) {
     if WINDOW_PRESENTED_ARMED.swap(true, Ordering::Relaxed) {
@@ -80,6 +111,7 @@ fn note_window_presented(tx: &mut Tx) {
     }
     tx.after_presented(|_: &mut App, outcome, _| {
         if outcome.is_presented() {
+            WINDOW_PRESENTED.store(true, Ordering::Relaxed);
             strata_core::metrics::mark_window_presented();
         } else {
             // A discarded frame was never shown: re-arm for the next one.
@@ -112,7 +144,7 @@ fn notify() {
 }
 
 /// The browser window `id`'s handle, while it is open.
-pub(super) fn handle_of(id: u64) -> Option<AppHandle<App>> {
+pub(crate) fn handle_of(id: u64) -> Option<AppHandle<App>> {
     let windows = WINDOWS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -289,6 +321,9 @@ fn on_rest(app: &mut App, _: &mut Tx) -> bool {
 fn on_close_request(app: &mut App, _: &mut Tx) -> CloseResponse {
     let last = is_last_window(shell::window_id(app));
     let Some(refusal) = close_guard::refusal(app, last) else {
+        if super::parking::park(app) {
+            return CloseResponse::Defer;
+        }
         return CloseResponse::Close;
     };
     close_guard::tell(app, refusal);
@@ -444,7 +479,14 @@ fn window(mut launch: WindowLaunch) -> rune::App<App> {
     .on_rest(on_rest)
     // Empty for normal browser launches so Rune ignores Strata's CLI; populated by `strata --rune`.
     .args(rune_args)
-    .window_options(super::window_options());
+    .window_options(super::browser_window_options());
+    // The header sets the height every frame (`shell::chrome`); this is its default look's.
+    #[cfg(target_os = "macos")]
+    let app = app.titlebar(rune::Titlebar::new(INITIAL_TITLEBAR_HEIGHT));
+    #[cfg(target_os = "macos")]
+    let app = crate::menu_bar::install(app)
+        .on_open_files(files_opened)
+        .on_reopen(super::parking::reopened);
     let handle = app.handle();
     // A window whose app's handle has the token is created with it.
     if let Some(token) = activation_token.filter(|token| !token.is_empty()) {

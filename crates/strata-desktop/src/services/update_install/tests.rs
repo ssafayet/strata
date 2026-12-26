@@ -4,19 +4,23 @@ use std::{
     fs,
     io::{Read as _, Write as _},
     net::TcpListener,
-    os::unix::fs::{PermissionsExt, symlink},
+    os::unix::fs::PermissionsExt,
     path::Path,
     sync::mpsc,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use super::{
     APPLICATION_ICON, DESKTOP_ENTRY, InstallCancel, InstallRequest, InstallStop, UpdateMethod,
     aur_repository_version_from_response, desktop_entry_with_exec, download_to_file_bounded,
-    is_old_instance, package_repository_version_for, parse_package_version,
-    refresh_desktop_metadata, repository_database_version, restore_rollback, retire_old_instances,
-    stage_rollback, update_method_for, verified_download_url, verify_staged_binary,
+    package_repository_version_for, parse_package_version, refresh_desktop_metadata,
+    repository_database_version, restore_rollback, stage_rollback, update_method_for,
+    verified_download_url, verify_staged_binary,
 };
+#[cfg(target_os = "linux")]
+use super::{is_old_instance, retire_old_instances};
+#[cfg(target_os = "linux")]
+use std::{os::unix::fs::symlink, time::Instant};
 
 const PACKAGED_ENTRY: &str =
     "[Desktop Entry]\nType=Application\nName=Strata\nExec=strata %U\nIcon=io.github.lgse.Strata\n";
@@ -50,8 +54,9 @@ fn serve_http(headers: &str, body: Vec<u8>) -> String {
     format!("http://127.0.0.1:{port}/strata.tar.gz")
 }
 
+#[cfg(target_os = "linux")]
 #[test]
-fn old_instance_retirement_versions_and_methods() {
+fn old_instances_are_identified_and_retired() {
     let root = tempfile::tempdir().expect("ok");
     let (bin, other) = (root.path().join("old"), root.path().join("other"));
     fs::write(&bin, b"old").expect("ok");
@@ -100,7 +105,11 @@ fn old_instance_retirement_versions_and_methods() {
         let _ = child.wait();
     }
     assert!(status.is_some());
+}
 
+#[test]
+fn package_versions_and_update_methods() {
+    let root = tempfile::tempdir().expect("ok");
     for (raw, want) in [
         ("0.8.1-1", Some("0.8.1")),
         ("2:0.9.0-rc.1-3.1", Some("0.9.0-rc.1")),
@@ -198,33 +207,37 @@ fn desktop_entry_launch_metadata_url_validation_rollback_and_bounds() {
         );
     }
 
-    use gio::prelude::AppInfoExt;
     let dir = tempfile::tempdir().expect("ok");
-    let exe = dir.path().join("strata ' \" `$\\");
-    write_exec(
-        &exe,
-        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"${0%/*}/arguments\"\n",
-    );
-    let kf = glib::KeyFile::new();
-    kf.load_from_data(
-        &desktop_entry_with_exec(PACKAGED_ENTRY, &exe),
-        glib::KeyFileFlags::NONE,
-    )
-    .expect("ok");
-    let uris = ["https://example.org/one%20two", "https://example.org/%25U"];
-    gio_unix::DesktopAppInfo::from_keyfile(&kf)
-        .expect("ok")
-        .launch_uris(&uris, None::<&gio::AppLaunchContext>)
-        .expect("ok");
-    let want = format!("{}\n", uris.join("\n"));
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while fs::read_to_string(dir.path().join("arguments"))
-        .ok()
-        .as_deref()
-        != Some(&want)
+    // Launching through a desktop entry is a freedesktop.org mechanism.
+    #[cfg(target_os = "linux")]
     {
-        assert!(Instant::now() < deadline);
-        std::thread::sleep(Duration::from_millis(10));
+        use gio::prelude::AppInfoExt;
+        let exe = dir.path().join("strata ' \" `$\\");
+        write_exec(
+            &exe,
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"${0%/*}/arguments\"\n",
+        );
+        let kf = glib::KeyFile::new();
+        kf.load_from_data(
+            &desktop_entry_with_exec(PACKAGED_ENTRY, &exe),
+            glib::KeyFileFlags::NONE,
+        )
+        .expect("ok");
+        let uris = ["https://example.org/one%20two", "https://example.org/%25U"];
+        gio_unix::DesktopAppInfo::from_keyfile(&kf)
+            .expect("ok")
+            .launch_uris(&uris, None::<&gio::AppLaunchContext>)
+            .expect("ok");
+        let want = format!("{}\n", uris.join("\n"));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while fs::read_to_string(dir.path().join("arguments"))
+            .ok()
+            .as_deref()
+            != Some(&want)
+        {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     let pkg = dir.path().join("pkg");

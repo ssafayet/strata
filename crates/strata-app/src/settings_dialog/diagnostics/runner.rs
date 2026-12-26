@@ -13,7 +13,7 @@ use std::{
 };
 
 use gio::prelude::*;
-use strata_core::{i18n::tr, trusted_command};
+use strata_core::i18n::tr;
 use strata_desktop::{
     build_info::{COMMIT, displayed_version, updater_enabled},
     services::{InstallSource, update_check},
@@ -156,8 +156,8 @@ fn preview_checks(sender: &Sender<Check>) {
 
 fn run_sample_checks(samples: &Samples, has: &impl Fn(&str) -> bool, send: &impl Fn(Check)) {
     send(preview_sandbox(
-        trusted_command::resolve_unprivileged("bwrap").is_ok(),
-        Path::new(&sandbox::runtime::current().prlimit),
+        sandbox::sandbox_available(),
+        sandbox::runtime::limiter_path().as_deref(),
         || render_one_shot(&samples.image),
     ));
     send(workers(sandbox::browser::worker_support, || {

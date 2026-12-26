@@ -70,8 +70,13 @@ pub(super) fn refresh(app: &mut App) -> bool {
     let root = trash::empty::root();
     glib::MainContext::default().spawn_local(async move {
         let found = has_items(&root).await;
-        if let Err(error) = &found {
-            tracing::warn!(%error, "unable to read trash contents");
+        match &found {
+            // macOS lists ~/.Trash only to applications with Full Disk Access.
+            Err(error) if error.matches(gio::IOErrorEnum::PermissionDenied) => {
+                tracing::debug!(%error, "the trash cannot be listed");
+            }
+            Err(error) => tracing::warn!(%error, "unable to read trash contents"),
+            Ok(_) => {}
         }
         answer(&later, found);
     });

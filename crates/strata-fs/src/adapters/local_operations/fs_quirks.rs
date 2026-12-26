@@ -17,9 +17,10 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+use crate::sys::{FsWord, ResolveFlags, StatxFlags};
 use gio::prelude::FileExt;
 use rustix::{
-    fs::{Access, AtFlags, FileType, FsWord, Mode, OFlags, RenameFlags, ResolveFlags, StatxFlags},
+    fs::{Access, AtFlags, FileType, Mode, OFlags, RenameFlags},
     io::Errno,
 };
 

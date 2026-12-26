@@ -72,6 +72,7 @@ const SYSTEM_THEME_PAIRS: &[(&str, &str)] = &[
         "gruvbox-material-light-medium",
     ),
     ("horizon-dark", "horizon-light"),
+    ("macos-dark", "macos-light"),
     ("material-darker", "material-lighter"),
     ("neovim-dark", "neovim-light"),
     ("nord", "nord-light"),
@@ -343,6 +344,12 @@ impl ThemeEngine {
 
     pub(crate) fn active_omarchy_slug(&self) -> Option<&str> {
         self.omarchy.as_ref().map(|state| state.slug.as_str())
+    }
+
+    /// The window system's light or dark appearance, where it reports one instead of a portal
+    /// (`SystemAppearance::adopt_platform_dark`). Returns whether the preference changed.
+    pub(crate) fn adopt_platform_dark(&self, dark: bool) -> bool {
+        self.system.adopt_platform_dark(dark)
     }
 
     /// Overrides the detected light/dark polarity for headless/QA environment control.

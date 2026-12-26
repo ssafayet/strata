@@ -1037,6 +1037,7 @@
   "Next tab": "Próxima aba",
   "Open in a new tab": "Abrir em uma nova aba",
   "Open in a new window": "Abrir em uma nova janela",
+  "Open a new window": "Abrir uma nova janela",
   "Open or activate the focused item": "Abrir ou ativar o item em foco",
   "Page down": "Página abaixo",
   "Page up": "Página acima",
@@ -1233,5 +1234,8 @@
   "%{count} table(s)": "Tabelas: %{count}",
   "%{name} (view)": "%{name} (visão)",
   "Rows %{first}–%{last}": "Linhas %{first}–%{last}",
-  "%{size} B page": "Página de %{size} B"
+  "%{size} B page": "Página de %{size} B",
+  "About %{app}": "Sobre o %{app}",
+  "Hide %{app}": "Ocultar %{app}",
+  "Quit %{app}": "Encerrar %{app}"
 }

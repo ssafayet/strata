@@ -7,9 +7,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::sys::ResolveFlags;
 use glib::translate::ToGlibPtr;
 use rustix::{
-    fs::{self, Access, Mode, OFlags, ResolveFlags},
+    fs::{self, Access, Mode, OFlags},
     io::Errno,
 };
 
@@ -55,10 +56,10 @@ impl DeleteBlocker {
     /// The blocker, or the folder it is in where that folder cannot be entered.
     fn resolve(&self, progress: &mount_lanes::Progress) -> Option<PathBuf> {
         // The delete follows links above its target too.
-        let parent = fs::openat2(
+        let parent = crate::sys::openat2(
             fs::CWD,
             self.root.parent()?,
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
             Mode::empty(),
             ResolveFlags::NO_MAGICLINKS,
         );
@@ -69,10 +70,10 @@ impl DeleteBlocker {
             if child.as_os_str().is_empty() {
                 break;
             }
-            let opened = fs::openat2(
+            let opened = crate::sys::openat2(
                 &parent,
                 root.join(child),
-                OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+                crate::sys::O_PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
                 Mode::empty(),
                 ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_MAGICLINKS,
             );

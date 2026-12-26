@@ -198,7 +198,7 @@ impl PlacementFs for OpsFs<'_> {
     fn pin_entry(&self, at: PlaceEntry<'_, BorrowedFd<'_>>) -> Result<OwnedFd, Errno> {
         self.0.open_at(
             raw(at.dir, at.name),
-            OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            crate::sys::O_PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
             Mode::empty(),
             None,
         )

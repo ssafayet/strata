@@ -48,7 +48,7 @@ impl BucketGuard {
 
     fn permissive_umask(&mut self) {
         let previous = rustix::process::umask(rustix::fs::Mode::from_bits_truncate(0o022));
-        self.previous_umask = Some(previous.bits());
+        self.previous_umask = Some(crate::sys::raw_mode(previous.bits()));
     }
 }
 
@@ -56,7 +56,7 @@ impl Drop for BucketGuard {
     fn drop(&mut self) {
         set_cache_dir_override(None);
         if let Some(mask) = self.previous_umask.take() {
-            rustix::process::umask(rustix::fs::Mode::from_bits_truncate(mask));
+            rustix::process::umask(crate::sys::mode(mask));
         }
     }
 }
@@ -265,7 +265,7 @@ fn fifo_symlink_and_malformed_entries_are_safe_misses() {
     let fifo_path = source.join("fifo.jpg");
     std::fs::write(&fifo_path, b"source").expect("the fixture should be written");
     let (_, fifo_name) = cache_key(&fifo_path).expect("the fifo path should key");
-    rustix::fs::mkfifoat(
+    crate::sys::mkfifoat(
         rustix::fs::CWD,
         bucket.join(&fifo_name),
         rustix::fs::Mode::from_bits_truncate(0o600),
@@ -357,7 +357,11 @@ fn uri_keys_cover_tricky_names() {
     }
 
     let raw_path = source.join(OsString::from_vec(b"raw-\xff.jpg".to_vec()));
-    std::fs::write(&raw_path, b"source").expect("the raw fixture should be written");
+    match std::fs::write(&raw_path, b"source") {
+        // APFS keeps only UTF-8 names.
+        Err(error) if error.raw_os_error() == Some(libc::EILSEQ) => return,
+        written => written.expect("the raw fixture should be written"),
+    }
     store(&raw_path, 111, &solid_png(64, 64));
     let hit = lookup(&raw_path, 111);
     assert!(hit.is_some() || cache_key(&raw_path).is_none());

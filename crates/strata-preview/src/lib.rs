@@ -9,8 +9,11 @@ rust_i18n::i18n!(
     backend = strata_core::i18n::Catalogs::compiled()
 );
 
-use strata_core::{error_text, i18n, model, storage, trusted_command, util};
+#[cfg(target_os = "linux")]
+use strata_core::trusted_command;
+use strata_core::{error_text, i18n, model, storage, util};
 
+pub mod content_type;
 pub mod media;
 #[cfg(feature = "rar")]
 pub mod rar_extraction;

@@ -2,6 +2,8 @@
 
 mod install_source;
 pub mod integration_catalog;
+#[cfg(target_os = "macos")]
+pub mod login_path;
 pub mod package_manager;
 mod release_channel;
 pub mod update_check;

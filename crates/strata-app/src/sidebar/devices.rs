@@ -12,6 +12,8 @@ use super::places::{self, Navigation};
 use crate::{App, shell, slots::Later};
 
 mod crypto;
+#[cfg(target_os = "macos")]
+mod diskutil;
 mod listing;
 mod lock;
 mod order;
@@ -272,6 +274,8 @@ fn place_row(seen: &Seen) -> Option<places::Row> {
     let navigation = match seen.source {
         Source::Volume(_) | Source::PasswordDrive(_) => Navigation::Direct,
         Source::Mount(_) => Navigation::Validate,
+        #[cfg(target_os = "macos")]
+        Source::Disk(_) => Navigation::Validate,
         #[cfg(test)]
         Source::Synthetic | Source::SyntheticObserved { .. } => Navigation::Direct,
     };
@@ -328,6 +332,8 @@ pub(super) fn redress(app: &mut App, mut tx: Option<&mut Tx>) {
 struct Watch {
     monitor: gio::VolumeMonitor,
     handlers: Vec<glib::SignalHandlerId>,
+    #[cfg(target_os = "macos")]
+    volumes: Option<glib::SourceId>,
 }
 
 impl Watch {
@@ -353,6 +359,19 @@ impl Watch {
         let on = |heard: &Rc<dyn Fn()>| {
             let heard = Rc::clone(heard);
             move || heard()
+        };
+        // GIO hears nothing of macOS's /Volumes; the mount table's count of changes does.
+        #[cfg(target_os = "macos")]
+        let volumes = {
+            let heard = on(&heard);
+            let seen = Cell::new(strata_fs::adapters::mount_watch::generation());
+            glib::timeout_add_local(std::time::Duration::from_secs(1), move || {
+                let now = strata_fs::adapters::mount_watch::generation();
+                if seen.replace(now) != now {
+                    heard();
+                }
+                glib::ControlFlow::Continue
+            })
         };
         let handlers = vec![
             monitor.connect_mount_added({
@@ -392,7 +411,12 @@ impl Watch {
                 move |_, _| heard()
             }),
         ];
-        Self { monitor, handlers }
+        Self {
+            monitor,
+            handlers,
+            #[cfg(target_os = "macos")]
+            volumes: Some(volumes),
+        }
     }
 }
 
@@ -400,6 +424,10 @@ impl Drop for Watch {
     fn drop(&mut self) {
         for handler in self.handlers.drain(..) {
             self.monitor.disconnect(handler);
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(volumes) = self.volumes.take() {
+            volumes.remove();
         }
     }
 }
@@ -412,6 +440,8 @@ pub(super) fn mount(app: &mut App, id: &str) {
         Source::Volume(volume) => unlock::mount_volume(app, id.to_owned(), volume),
         Source::PasswordDrive(drive) => unlock::start_password_drive(app, id.to_owned(), drive),
         Source::Mount(_) => {}
+        #[cfg(target_os = "macos")]
+        Source::Disk(_) => {}
         #[cfg(test)]
         Source::Synthetic => {}
         #[cfg(test)]
@@ -442,6 +472,8 @@ pub(super) fn lock(app: &mut App, id: &str) {
             lock::lock_encrypted_mount(app, id.to_owned(), &mount, label_id.as_deref());
         }
         Source::PasswordDrive(_) => {}
+        #[cfg(target_os = "macos")]
+        Source::Disk(_) => {}
         #[cfg(test)]
         Source::Synthetic => {}
         #[cfg(test)]
@@ -461,6 +493,8 @@ pub(super) fn release(app: &mut App, id: &str, tx: &mut Tx) {
         Source::PasswordDrive(drive) => lock::eject_password_drive(app, drive, tx),
         Source::Volume(volume) => release_volume(app, volume, &seen, tx),
         Source::Mount(mount) => release_mount(app, mount, &seen, tx),
+        #[cfg(target_os = "macos")]
+        Source::Disk(point) => release_disk(app, point, &seen, tx),
         #[cfg(test)]
         Source::Synthetic => {}
         #[cfg(test)]
@@ -507,6 +541,37 @@ fn release_mount(app: &mut App, mount: gio::Mount, seen: &Seen, tx: &mut Tx) {
     };
     release::begin_release(app, target, Some(tx), move |operation| async move {
         release_mount_media(action, mount, operation).await
+    });
+}
+
+/// Ejects a macOS volume (unmounting a share) with `diskutil`, which syncs it first.
+#[cfg(target_os = "macos")]
+fn release_disk(app: &mut App, point: std::path::PathBuf, seen: &Seen, tx: &mut Tx) {
+    let Some(action) = seen.release else {
+        return;
+    };
+    let labels = shell::preferences(app).device_labels.clone();
+    let target = ReleaseTarget {
+        key: release::ReleaseKey {
+            unix_device: seen.ids.unix_device.clone(),
+            uuid: None,
+            mount_root: Some(point.clone()),
+            display_name: display_name(seen.label_id.as_deref(), &seen.name, &labels),
+        },
+        kind: release_kind(action),
+        unplug: action != MediaRelease::UnmountMount,
+        sync_root: Some(point.clone()),
+        away_root: seen.root.clone(),
+    };
+    let verb = if action == MediaRelease::UnmountMount {
+        "unmount"
+    } else {
+        "eject"
+    };
+    release::begin_release(app, target, Some(tx), move |_| async move {
+        gio::spawn_blocking(move || diskutil::run(verb, &point))
+            .await
+            .unwrap_or_else(|_| Err(diskutil::stopped()))
     });
 }
 
@@ -626,6 +691,20 @@ fn drive_target_for(seen: &Seen) -> Option<crate::drive_dialogs::DriveTarget> {
         Source::Volume(volume) => Some(DriveTarget::from_volume(volume, seen.label_id.clone())),
         Source::Mount(mount) => Some(DriveTarget::from_mount(mount, seen.label_id.clone())),
         Source::PasswordDrive(_) => None,
+        // Its filesystem and usage come from the mount, as lsblk does not run on macOS.
+        #[cfg(target_os = "macos")]
+        Source::Disk(point) => Some(DriveTarget {
+            name: seen.name.clone(),
+            label_id: seen.label_id.clone(),
+            block_device: seen
+                .ids
+                .unix_device
+                .as_deref()
+                .map(std::path::PathBuf::from),
+            mount_root: Some(gio::File::for_path(point)),
+            eligible_format: false,
+            volume: None,
+        }),
         #[cfg(test)]
         Source::Synthetic | Source::SyntheticObserved { .. } => {
             let mount_root = seen
@@ -675,6 +754,8 @@ pub(super) fn disconnect(app: &mut App, id: &str, tx: &mut Tx) {
             );
         }
         Source::Volume(_) | Source::PasswordDrive(_) => {}
+        #[cfg(target_os = "macos")]
+        Source::Disk(_) => {}
         #[cfg(test)]
         Source::Synthetic => {}
         #[cfg(test)]

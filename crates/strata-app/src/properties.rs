@@ -698,8 +698,8 @@ fn apply_content_type(single: &mut Single, info: &gio::FileInfo) {
         return;
     };
     let content_type = refine_reported_content_type(&reported, Path::new(&single.name));
-    single.subtitle = gio::content_type_get_description(&content_type).into();
-    if let Some(default_app) = gio::AppInfo::default_for_type(&content_type, false) {
+    single.subtitle = strata_preview::content_type::description(&content_type);
+    if let Some(default_app) = strata_preview::content_type::default_app(&content_type, false) {
         single.opens_with = default_app.display_name().into();
     }
 }

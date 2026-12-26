@@ -3,7 +3,9 @@
 //! Desktop integration settings: System file manager (portal + default file manager)
 //! and Unlock encrypted volumes (udiskie).
 
+// macOS has no portal, default file manager, or udiskie, so it shows no section to test.
 #[cfg(test)]
+#[cfg(not(target_os = "macos"))]
 mod tests;
 mod view;
 
@@ -45,6 +47,10 @@ fn try_acquire_setup_lock() -> Option<SetupLock> {
         .ok()
         .map(|_| SetupLock)
 }
+
+/// Whether this system has the desktop pieces the section sets up: the XDG file chooser portal,
+/// the default file manager, and udiskie. macOS has none of them.
+pub(in crate::settings_dialog) const AVAILABLE: bool = !cfg!(target_os = "macos");
 
 pub(super) fn setup_running() -> bool {
     SETUP_RUNNING.load(Ordering::Acquire)

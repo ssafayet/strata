@@ -161,11 +161,16 @@ pub fn discover(root: &Path) -> Vec<Registration> {
         .collect()
 }
 pub fn config_root() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))?;
-    Some(base.join("strata/providers"))
+    #[cfg(target_os = "macos")]
+    return Some(strata_core::storage::config_directory().join("providers"));
+    #[cfg(not(target_os = "macos"))]
+    {
+        let base = std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))?;
+        Some(base.join("strata/providers"))
+    }
 }
 #[cfg(test)]
 mod tests;

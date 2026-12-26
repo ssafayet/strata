@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT
 
+#[cfg(target_os = "macos")]
+pub(super) mod macos;
 #[cfg(test)]
 mod tests;
 
+#[cfg(target_os = "linux")]
+use std::os::fd::OwnedFd;
 use std::{
-    os::fd::OwnedFd,
     sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError},
     time::Duration,
 };
 
 use futures_channel::oneshot;
+#[cfg(target_os = "linux")]
 use rustix::{
     event::{EventfdFlags, PollFd, PollFlags, Timespec, eventfd, poll},
     fs::{Mode, OFlags, SeekFrom},
@@ -137,11 +141,13 @@ impl Watcher {
     }
 }
 
+#[cfg(target_os = "linux")]
 struct Mountinfo {
     table: OwnedFd,
     asked: Arc<OwnedFd>,
 }
 
+#[cfg(target_os = "linux")]
 impl Mountinfo {
     fn open() -> Result<Self, Errno> {
         Ok(Self {
@@ -169,6 +175,7 @@ impl Mountinfo {
     }
 }
 
+#[cfg(target_os = "linux")]
 impl Source for Mountinfo {
     fn read(&mut self) -> Vec<u8> {
         self.read_table().unwrap_or_else(|error| {
@@ -229,13 +236,23 @@ fn watcher() -> Option<&'static Watcher> {
         .get_or_init(|| {
             #[cfg(not(any(test, feature = "test-support")))]
             crate::util::ui_thread::assert_off();
-            match Mountinfo::open() {
+            #[cfg(target_os = "linux")]
+            let watched = match Mountinfo::open() {
                 Ok(source) => Some(Watcher::start(source, forget_mount_capabilities)),
                 Err(error) => {
                     tracing::warn!(%error, "could not watch the mount table");
                     None
                 }
-            }
+            };
+            #[cfg(target_os = "macos")]
+            let watched = match macos::Mounted::open() {
+                Ok(source) => Some(Watcher::start(source, forget_mount_capabilities)),
+                Err(error) => {
+                    tracing::warn!(%error, "could not watch the mount table");
+                    None
+                }
+            };
+            watched
         })
         .as_deref()
 }
@@ -251,6 +268,11 @@ pub fn latest() -> MountTable {
         return table;
     }
     watcher().map_or_else(|| MountTable::parse(b""), Watcher::latest)
+}
+
+/// A count that grows whenever the mount table changes.
+pub fn generation() -> u64 {
+    snapshot().0
 }
 
 pub(crate) fn snapshot() -> (u64, MountTable) {

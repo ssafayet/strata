@@ -3,7 +3,7 @@
 use std::{
     cell::RefCell,
     collections::{BTreeMap, HashMap, HashSet},
-    os::fd::AsRawFd,
+    os::fd::AsFd,
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
@@ -189,12 +189,12 @@ fn real_folder(folder: &Path) -> Option<PathBuf> {
     let admitted = mount_lanes::admit(folder, Class::Interactive).ok()?;
     let opened = fs().open_path(
         folder.as_os_str(),
-        OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        crate::sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
         Mode::empty(),
     );
     admitted.progress().answered(&opened);
     let opened = opened.ok()?;
-    let real = std::fs::read_link(format!("/proc/self/fd/{}", opened.as_raw_fd())).ok()?;
+    let real = crate::sys::opened_path(opened.as_fd()).ok()?;
     real.is_absolute().then_some(real)
 }
 

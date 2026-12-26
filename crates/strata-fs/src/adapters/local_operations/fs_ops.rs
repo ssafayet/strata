@@ -2,21 +2,20 @@
 
 use std::{
     ffi::{OsStr, OsString},
-    mem::MaybeUninit,
     ops::ControlFlow,
     os::{
-        fd::{AsFd, AsRawFd, BorrowedFd, IntoRawFd, OwnedFd},
+        fd::{AsFd, BorrowedFd, IntoRawFd, OwnedFd},
         unix::ffi::OsStringExt,
     },
     path::Path,
     time::Duration,
 };
 
+#[cfg(target_os = "linux")]
+use std::mem::MaybeUninit;
+
 use rustix::{
-    fs::{
-        Access, AtFlags, FileType, FsWord, Mode, OFlags, RenameFlags, ResolveFlags, SeekFrom,
-        StatxFlags,
-    },
+    fs::{Access, AtFlags, FileType, Mode, OFlags, RenameFlags, SeekFrom},
     io::Errno,
 };
 
@@ -24,12 +23,17 @@ use super::native_fs::{LocalFileIdentity, retry_local_open};
 use crate::{
     adapters::volume::MountKey,
     services::{Attributes, IdentityTraits},
+    sys::{self, FsWord, ResolveFlags, StatxFlags},
 };
 
 /// `STATX_MNT_ID_UNIQUE` (Linux 6.8), which rustix does not name yet.
 const STATX_MNT_ID_UNIQUE: u32 = 0x4000;
 
+#[cfg(target_os = "linux")]
 const LISTING_CHUNK_BYTES: usize = 32 * 1024;
+/// About as many entries as Linux's 32 KiB `getdents` buffer holds.
+#[cfg(not(target_os = "linux"))]
+const LISTING_CHUNK_ENTRIES: usize = 512;
 
 pub(in crate::adapters) type Listed = Vec<(OsString, FileType)>;
 
@@ -307,14 +311,14 @@ impl<T: Send + 'static> Drop for OffMain<T> {
     }
 }
 
-fn entry_stat(stat: &rustix::fs::Statx) -> EntryStat {
-    let kind = FileType::from_raw_mode(u32::from(stat.stx_mode));
+fn entry_stat(stat: &sys::Statx) -> EntryStat {
+    let kind = sys::file_type(u32::from(stat.stx_mode));
     let birth = StatxFlags::from_bits_retain(stat.stx_mask)
         .contains(StatxFlags::BTIME)
         .then_some((stat.stx_btime.tv_sec, stat.stx_btime.tv_nsec));
     EntryStat {
         identity: LocalFileIdentity {
-            device: rustix::fs::makedev(stat.stx_dev_major, stat.stx_dev_minor),
+            device: sys::makedev(stat.stx_dev_major, stat.stx_dev_minor),
             inode: stat.stx_ino,
             kind,
             birth,
@@ -340,8 +344,8 @@ fn link_count<N: Into<u64>>(nlink: N) -> u64 {
 fn legacy_stat(stat: &rustix::fs::Stat) -> EntryStat {
     EntryStat {
         identity: LocalFileIdentity::from_stat(stat),
-        kind: FileType::from_raw_mode(stat.st_mode),
-        mode: stat.st_mode & 0o7777,
+        kind: sys::file_type(sys::raw_mode(stat.st_mode)),
+        mode: sys::raw_mode(stat.st_mode) & 0o7777,
         nlink: link_count(stat.st_nlink),
         size: u64::try_from(stat.st_size).unwrap_or(u64::MAX),
         blocks: u64::try_from(stat.st_blocks).unwrap_or_default(),
@@ -376,7 +380,7 @@ fn statx_at(dir: BorrowedFd<'_>, name: &OsStr, flags: AtFlags) -> Result<EntrySt
         | StatxFlags::UID
         | StatxFlags::GID
         | StatxFlags::MNT_ID;
-    match rustix::fs::statx(dir, name, flags | AtFlags::SYMLINK_NOFOLLOW, mask) {
+    match sys::statx(dir, name, flags | AtFlags::SYMLINK_NOFOLLOW, mask) {
         Ok(stat) => {
             let mut entry = entry_stat(&stat);
             let mount_id = StatxFlags::from_bits_retain(stat.stx_mask)
@@ -389,7 +393,7 @@ fn statx_at(dir: BorrowedFd<'_>, name: &OsStr, flags: AtFlags) -> Result<EntrySt
             Ok(entry)
         }
         Err(Errno::NOSYS) => {
-            let at_flags = (flags & AtFlags::EMPTY_PATH) | AtFlags::SYMLINK_NOFOLLOW;
+            let at_flags = (flags & sys::AT_EMPTY_PATH) | AtFlags::SYMLINK_NOFOLLOW;
             rustix::fs::statat(dir, name, at_flags).map(|stat| legacy_stat(&stat))
         }
         Err(error) => Err(error),
@@ -435,14 +439,14 @@ impl FsOps for System {
     ) -> Result<OwnedFd, Errno> {
         assert_off_main_thread();
         match resolve {
-            Some(resolve) => rustix::fs::openat2(at.dir, at.name, flags, mode, resolve),
-            None => rustix::fs::openat(at.dir, at.name, flags, mode),
+            Some(resolve) => sys::openat2(at.dir, at.name, flags, mode, resolve),
+            None => sys::openat(at.dir, at.name, flags, mode),
         }
     }
 
     fn open_path(&self, path: &OsStr, flags: OFlags, mode: Mode) -> Result<OwnedFd, Errno> {
         assert_off_main_thread();
-        rustix::fs::open(path, flags, mode)
+        sys::open(path, flags, mode)
     }
 
     fn dup(&self, fd: BorrowedFd<'_>) -> Result<OwnedFd, Errno> {
@@ -487,7 +491,7 @@ impl FsOps for System {
     fn stat(&self, at: Entry<'_>, force_sync: bool) -> Result<EntryStat, Errno> {
         assert_off_main_thread();
         let flags = if force_sync {
-            AtFlags::STATX_FORCE_SYNC
+            sys::AT_STATX_FORCE_SYNC
         } else {
             AtFlags::empty()
         };
@@ -499,16 +503,16 @@ impl FsOps for System {
         statx_at(
             fd,
             OsStr::new(""),
-            AtFlags::EMPTY_PATH | AtFlags::STATX_DONT_SYNC,
+            sys::AT_EMPTY_PATH | sys::AT_STATX_DONT_SYNC,
         )
     }
 
     fn open_parent(&self, dir: BorrowedFd<'_>) -> Result<OwnedFd, Errno> {
         assert_off_main_thread();
-        rustix::fs::openat(
+        sys::openat(
             dir,
             "..",
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            sys::O_PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
             Mode::empty(),
         )
     }
@@ -545,14 +549,9 @@ impl FsOps for System {
     fn mount_key(&self, dir: BorrowedFd<'_>) -> MountKey {
         assert_off_main_thread();
         let mask = StatxFlags::from_bits_retain(STATX_MNT_ID_UNIQUE) | StatxFlags::MNT_ID;
-        match rustix::fs::statx(
-            dir,
-            "",
-            AtFlags::EMPTY_PATH | AtFlags::STATX_DONT_SYNC,
-            mask,
-        ) {
+        match sys::statx(dir, "", sys::AT_EMPTY_PATH | sys::AT_STATX_DONT_SYNC, mask) {
             Ok(stat) => {
-                let device = rustix::fs::makedev(stat.stx_dev_major, stat.stx_dev_minor);
+                let device = sys::makedev(stat.stx_dev_major, stat.stx_dev_minor);
                 if stat.stx_mask & STATX_MNT_ID_UNIQUE != 0 {
                     MountKey::Unique(stat.stx_mnt_id)
                 } else if StatxFlags::from_bits_retain(stat.stx_mask).contains(StatxFlags::MNT_ID) {
@@ -565,17 +564,14 @@ impl FsOps for System {
                 }
             }
             Err(_) => rustix::fs::fstat(dir).map_or(MountKey::Device(u64::MAX), |stat| {
-                MountKey::Device(stat.st_dev)
+                MountKey::Device(sys::device(stat.st_dev))
             }),
         }
     }
 
     fn statfs(&self, dir: BorrowedFd<'_>) -> Option<FsStat> {
         assert_off_main_thread();
-        rustix::fs::fstatfs(dir).ok().map(|stat| FsStat {
-            kind: stat.f_type,
-            name_max: u32::try_from(stat.f_namelen).unwrap_or(0),
-        })
+        sys::statfs_kind(dir).map(|(kind, name_max)| FsStat { kind, name_max })
     }
 
     fn open_source(
@@ -589,7 +585,7 @@ impl FsOps for System {
         }
         // NONBLOCK, so an entry swapped for a FIFO meanwhile cannot block the open.
         let fd = retry_local_open(|| {
-            rustix::fs::openat2(
+            sys::openat2(
                 at.dir,
                 at.name,
                 OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
@@ -597,7 +593,7 @@ impl FsOps for System {
                 ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_MAGICLINKS,
             )
         })?;
-        let stat = statx_at(fd.as_fd(), OsStr::new(""), AtFlags::EMPTY_PATH)?;
+        let stat = statx_at(fd.as_fd(), OsStr::new(""), sys::AT_EMPTY_PATH)?;
         if stat.kind != FileType::RegularFile {
             return Ok(None);
         }
@@ -608,50 +604,29 @@ impl FsOps for System {
 
     fn open_tmpfile(&self, dir: BorrowedFd<'_>, mode: Mode) -> Result<OwnedFd, Errno> {
         assert_off_main_thread();
-        rustix::fs::openat(
-            dir,
-            ".",
-            OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
-            mode,
-        )
+        sys::open_tmpfile(dir, mode)
     }
 
     fn link_fd(&self, fd: BorrowedFd<'_>, to: Entry<'_>, through_proc: bool) -> Result<(), Errno> {
         assert_off_main_thread();
-        if through_proc {
-            rustix::fs::linkat(
-                rustix::fs::CWD,
-                format!("/proc/self/fd/{}", fd.as_raw_fd()),
-                to.dir,
-                to.name,
-                AtFlags::SYMLINK_FOLLOW,
-            )
-        } else {
-            rustix::fs::linkat(fd, "", to.dir, to.name, AtFlags::EMPTY_PATH)
-        }
+        sys::link_descriptor(fd, to.dir, to.name, through_proc)
     }
 
     fn reflink(&self, target: BorrowedFd<'_>, source: BorrowedFd<'_>) -> Result<(), Errno> {
         assert_off_main_thread();
-        rustix::fs::ioctl_ficlone(target, source)
+        sys::clone_into(target, source)
     }
 
     fn copy_range(
         &self,
         source: BorrowedFd<'_>,
-        mut source_offset: u64,
+        source_offset: u64,
         target: BorrowedFd<'_>,
-        mut target_offset: u64,
+        target_offset: u64,
         len: usize,
     ) -> Result<usize, Errno> {
         assert_off_main_thread();
-        rustix::fs::copy_file_range(
-            source,
-            Some(&mut source_offset),
-            target,
-            Some(&mut target_offset),
-            len,
-        )
+        sys::copy_file_range(source, source_offset, target, target_offset, len)
     }
 
     fn read_at(&self, fd: BorrowedFd<'_>, buffer: &mut [u8], offset: u64) -> Result<usize, Errno> {
@@ -681,12 +656,12 @@ impl FsOps for System {
 
     fn sync_data(&self, fd: BorrowedFd<'_>) -> Result<(), Errno> {
         assert_off_main_thread();
-        rustix::fs::fdatasync(fd)
+        sys::sync_data(fd)
     }
 
     fn sync_fs(&self, fd: BorrowedFd<'_>) -> Result<(), Errno> {
         assert_off_main_thread();
-        rustix::fs::syncfs(fd)
+        sys::sync_fs(fd)
     }
 
     fn sync_dir(&self, fd: BorrowedFd<'_>) -> Result<(), Errno> {
@@ -731,7 +706,7 @@ impl FsOps for System {
 
     fn chmod_fd(&self, fd: BorrowedFd<'_>, mode: u32) -> Result<(), Errno> {
         assert_off_main_thread();
-        rustix::fs::fchmod(fd, Mode::from_raw_mode(mode))
+        rustix::fs::fchmod(fd, sys::mode(mode))
     }
 
     fn set_times_fd(
@@ -779,7 +754,7 @@ impl FsOps for System {
     fn open_dir(&self, at: Entry<'_>) -> Result<OwnedFd, Errno> {
         assert_off_main_thread();
         retry_local_open(|| {
-            rustix::fs::openat2(
+            sys::openat2(
                 at.dir,
                 at.name,
                 OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
@@ -811,41 +786,13 @@ impl FsOps for System {
         each: &mut dyn FnMut(Listed) -> ControlFlow<()>,
     ) -> Result<(), Errno> {
         assert_off_main_thread();
-        let mut buffer = vec![MaybeUninit::uninit(); LISTING_CHUNK_BYTES];
-        let mut entries = rustix::fs::RawDir::new(dir, &mut buffer);
-        let mut chunk = Vec::new();
-        while let Some(entry) = entries.next() {
-            let entry = entry?;
-            let name = entry.file_name();
-            if name != c"." && name != c".." {
-                let kind = match entry.file_type() {
-                    FileType::Unknown => {
-                        match rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW) {
-                            Ok(stat) => Some(FileType::from_raw_mode(stat.st_mode)),
-                            Err(Errno::NOENT) => None,
-                            Err(error) => return Err(error),
-                        }
-                    }
-                    kind => Some(kind),
-                };
-                if let Some(kind) = kind {
-                    chunk.push((OsString::from_vec(name.to_bytes().to_vec()), kind));
-                }
-            }
-            if entries.is_buffer_empty()
-                && !chunk.is_empty()
-                && each(std::mem::take(&mut chunk)).is_break()
-            {
-                return Ok(());
-            }
-        }
-        Ok(())
+        list_raw_chunks(dir, each)
     }
 
     fn folder_stamp(&self, path: &Path, force_sync: bool) -> Result<FolderStamp, Errno> {
         assert_off_main_thread();
         let sync = if force_sync {
-            AtFlags::STATX_FORCE_SYNC
+            sys::AT_STATX_FORCE_SYNC
         } else {
             AtFlags::empty()
         };
@@ -857,15 +804,15 @@ impl FsOps for System {
             | StatxFlags::CTIME
             | StatxFlags::BTIME
             | StatxFlags::MNT_ID;
-        let stat = rustix::fs::statx(rustix::fs::CWD, path, sync, mask)?;
+        let stat = sys::statx(rustix::fs::CWD, path, sync, mask)?;
         let reported = StatxFlags::from_bits_retain(stat.stx_mask);
         Ok(FolderStamp {
-            kind: FileType::from_raw_mode(u32::from(stat.stx_mode)),
+            kind: sys::file_type(u32::from(stat.stx_mode)),
             mode: u32::from(stat.stx_mode),
             size: stat.stx_size,
             modified: (stat.stx_mtime.tv_sec, stat.stx_mtime.tv_nsec),
             changed: (stat.stx_ctime.tv_sec, stat.stx_ctime.tv_nsec),
-            device: rustix::fs::makedev(stat.stx_dev_major, stat.stx_dev_minor),
+            device: sys::makedev(stat.stx_dev_major, stat.stx_dev_minor),
             inode: stat.stx_ino,
             birth: reported
                 .contains(StatxFlags::BTIME)
@@ -883,7 +830,7 @@ impl FsOps for System {
 
     fn create_node(&self, at: Entry<'_>, kind: FileType, mode: Mode) -> Result<(), Errno> {
         assert_off_main_thread();
-        rustix::fs::mknodat(at.dir, at.name, kind, mode, 0)
+        sys::mknodat(at.dir, at.name, kind, mode)
     }
 
     fn open_fifo(&self, at: Entry<'_>) -> Result<OwnedFd, Errno> {
@@ -922,7 +869,7 @@ impl FsOps for System {
 
     fn file_flags(&self, fd: BorrowedFd<'_>) -> Result<u32, Errno> {
         assert_off_main_thread();
-        rustix::fs::ioctl_getflags(fd).map(|flags| flags.bits())
+        sys::inode_flags(fd)
     }
 
     fn set_link_times(
@@ -941,6 +888,77 @@ impl FsOps for System {
             },
             AtFlags::SYMLINK_NOFOLLOW,
         )
+    }
+}
+
+/// Lists `dir` in the chunks one `getdents` buffer holds.
+#[cfg(target_os = "linux")]
+fn list_raw_chunks(
+    dir: BorrowedFd<'_>,
+    each: &mut dyn FnMut(Listed) -> ControlFlow<()>,
+) -> Result<(), Errno> {
+    let mut buffer = vec![MaybeUninit::uninit(); LISTING_CHUNK_BYTES];
+    let mut entries = rustix::fs::RawDir::new(dir, &mut buffer);
+    let mut chunk = Vec::new();
+    while let Some(entry) = entries.next() {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name != c"."
+            && name != c".."
+            && let Some(kind) = listed_kind(dir, name, entry.file_type())?
+        {
+            chunk.push((OsString::from_vec(name.to_bytes().to_vec()), kind));
+        }
+        if entries.is_buffer_empty()
+            && !chunk.is_empty()
+            && each(std::mem::take(&mut chunk)).is_break()
+        {
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
+/// Lists `dir` through `readdir`, which macOS has in place of `getdents`, in chunks of
+/// [`LISTING_CHUNK_ENTRIES`].
+#[cfg(not(target_os = "linux"))]
+fn list_raw_chunks(
+    dir: BorrowedFd<'_>,
+    each: &mut dyn FnMut(Listed) -> ControlFlow<()>,
+) -> Result<(), Errno> {
+    let mut chunk = Vec::new();
+    for entry in rustix::fs::Dir::read_from(dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name != c"."
+            && name != c".."
+            && let Some(kind) = listed_kind(dir, name, entry.file_type())?
+        {
+            chunk.push((OsString::from_vec(name.to_bytes().to_vec()), kind));
+        }
+        if chunk.len() >= LISTING_CHUNK_ENTRIES && each(std::mem::take(&mut chunk)).is_break() {
+            return Ok(());
+        }
+    }
+    if !chunk.is_empty() {
+        let _ = each(chunk);
+    }
+    Ok(())
+}
+
+/// The entry's type, looked up where the directory does not record it; `None` once it is gone.
+fn listed_kind(
+    dir: BorrowedFd<'_>,
+    name: &std::ffi::CStr,
+    kind: FileType,
+) -> Result<Option<FileType>, Errno> {
+    if kind != FileType::Unknown {
+        return Ok(Some(kind));
+    }
+    match rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(stat) => Ok(Some(sys::file_type(sys::raw_mode(stat.st_mode)))),
+        Err(Errno::NOENT) => Ok(None),
+        Err(error) => Err(error),
     }
 }
 

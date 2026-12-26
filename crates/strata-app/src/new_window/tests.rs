@@ -37,13 +37,32 @@ fn test_new_window(mut host: Offscreen) {
     assert_eq!(application::take(), [Opening::Argument(cursor.location)]);
     assert_eq!(host.app().location(), Some(&here));
 
+    // New Window opens the folder shown; in 10xer mode its key stays the sidebar's.
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    press(&mut host, Key::Command('n'), ctrl);
+    assert_eq!(application::take(), [Opening::Argument(here.clone())]);
+    host.runtime()
+        .update(|app, _| shell::saved(app).change(|saved| saved.tenxer_mode = true));
+    idle(&mut host);
+    press(&mut host, Key::Command('n'), ctrl);
+    assert!(application::take().is_empty());
+    host.runtime()
+        .update(|app, tx| assert_eq!(run(app, "new-window", On::Focus, tx), Outcome::Ran));
+    assert_eq!(application::take(), [Opening::Argument(here.clone())]);
+    host.runtime()
+        .update(|app, _| shell::saved(app).change(|saved| saved.tenxer_mode = false));
+    idle(&mut host);
+
     let archive = Location::local(folder.path().join("archive"));
     let on = archive.clone();
     host.runtime()
         .update(|app, tx| assert_eq!(run(app, "open-in-window", On::Place(on), tx), Outcome::Ran));
     assert_eq!(application::take(), [Opening::Argument(archive.clone())]);
 
-    // Chooser declines both open-in-window and open-in-tab.
+    // Chooser declines open-in-window, open-in-tab and new-window.
     let id = shell::id_of(host.app(), &Location::local(folder.path().join("todo.txt")));
     host.runtime()
         .update(move |app, tx| assert_eq!(run(app, "copy-to", On::Row((0, id)), tx), Outcome::Ran));
@@ -60,7 +79,7 @@ fn test_new_window(mut host: Offscreen) {
     assert!(chooser.run_until(PATIENCE, listed));
     let _ = application::take();
 
-    for cmd in ["open-in-window", "open-in-tab"] {
+    for cmd in ["open-in-window", "open-in-tab", "new-window"] {
         let on = archive.clone();
         chooser.runtime().update(|app, tx| {
             assert_eq!(run(app, cmd, On::Place(on), tx), Outcome::Declined, "{cmd}")
@@ -71,10 +90,10 @@ fn test_new_window(mut host: Offscreen) {
 }
 
 #[test]
-fn shift_enter_and_open_in_window_work_in_browser_and_are_declined_in_chooser() {
+fn new_window_shift_enter_and_open_in_window_work_in_browser_and_are_declined_in_chooser() {
     hosted(
         "new_window::tests",
-        "shift_enter_and_open_in_window_work_in_browser_and_are_declined_in_chooser",
+        "new_window_shift_enter_and_open_in_window_work_in_browser_and_are_declined_in_chooser",
         test_new_window,
     );
 }

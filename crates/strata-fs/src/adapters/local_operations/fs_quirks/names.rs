@@ -94,10 +94,17 @@ pub fn exfat_refuses(name: &OsStr) -> Option<Errno> {
     }
 }
 
+/// What exfat-fuse answers for an overlong or surrogate UTF-8 name: `EUCLEAN` on Linux, and
+/// `EILSEQ` where that errno does not exist.
+#[cfg(target_os = "linux")]
+const MALFORMED_UTF8: Errno = Errno::UCLEAN;
+#[cfg(not(target_os = "linux"))]
+const MALFORMED_UTF8: Errno = Errno::ILSEQ;
+
 pub fn exfat_fuse_refuses(name: &OsStr) -> Option<Errno> {
     match utf8_fault(name) {
         Utf8Fault::Shape => Some(Errno::ILSEQ),
-        Utf8Fault::Overlong | Utf8Fault::Surrogate => Some(Errno::UCLEAN),
+        Utf8Fault::Overlong | Utf8Fault::Surrogate => Some(MALFORMED_UTF8),
         Utf8Fault::None => has_windows_forbidden(name).then_some(Errno::NOENT),
     }
 }

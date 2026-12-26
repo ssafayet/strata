@@ -26,6 +26,9 @@ pub(super) enum Source {
     Volume(gio::Volume),
     PasswordDrive(gio::Drive),
     Mount(gio::Mount),
+    /// A volume in macOS's `/Volumes`, which GIO does not list.
+    #[cfg(target_os = "macos")]
+    Disk(std::path::PathBuf),
     #[cfg(test)]
     Synthetic,
     #[cfg(test)]
@@ -87,7 +90,62 @@ pub(super) fn read(local_only: bool) -> Vec<Vec<Seen>> {
                 )
             }),
     );
+    #[cfg(target_os = "macos")]
+    rows.extend(disk_rows(local_only));
     finalize_rows(rows)
+}
+
+/// macOS's volumes from the mount table: drives and disk images are ejected, and network
+/// shares unmounted, with `diskutil`.
+#[cfg(target_os = "macos")]
+fn disk_rows(local_only: bool) -> Vec<(DevicePlacement, Seen)> {
+    let table = strata_fs::adapters::mount_watch::latest();
+    table
+        .browsable_volumes()
+        .filter(|(_, _, network)| !(local_only && *network))
+        .map(|(point, device, network)| {
+            let location = Location::local(point);
+            let uri = gio::File::for_path(point).uri().to_string();
+            let name = point
+                .file_name()
+                .map_or_else(|| uri.clone(), |name| name.to_string_lossy().into_owned());
+            let placement = DevicePlacement {
+                home: if network {
+                    DeviceHome::Network
+                } else {
+                    DeviceHome::NoDrive
+                },
+                name: name.clone(),
+                identity: Some(uri.clone()),
+            };
+            let seen = Seen {
+                id: uri.clone(),
+                name,
+                label_id: label_identity(None, Some(&uri)),
+                description: location_description(&location),
+                root: Some(location),
+                release: Some(if network {
+                    MediaRelease::UnmountMount
+                } else {
+                    MediaRelease::EjectMount
+                }),
+                lock: None,
+                can_mount: false,
+                can_format: false,
+                has_properties: !network,
+                network,
+                can_disconnect: false,
+                system_mount: false,
+                ids: DeviceIds {
+                    unix_device: device.map(|device| device.to_string_lossy().into_owned()),
+                    uuid: None,
+                    mount_root: Some(point.to_path_buf()),
+                },
+                source: Source::Disk(point.to_path_buf()),
+            };
+            (placement, seen)
+        })
+        .collect()
 }
 
 pub(super) fn finalize_rows(rows: Vec<(DevicePlacement, Seen)>) -> Vec<Vec<Seen>> {

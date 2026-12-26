@@ -3,7 +3,6 @@
 use std::{
     fs,
     io::{Read, Write},
-    os::unix::fs::MetadataExt as _,
     path::{Path, PathBuf},
     process::Command,
     sync::{
@@ -11,7 +10,7 @@ use std::{
         atomic::{AtomicU8, Ordering},
         mpsc::{self, Receiver, Sender},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use serde::Deserialize;
@@ -866,6 +865,10 @@ fn read_metadata_body(
     Ok(bytes)
 }
 
+#[cfg(target_os = "linux")]
+use std::{os::unix::fs::MetadataExt as _, time::Instant};
+
+#[cfg(target_os = "linux")]
 fn retire_old_instances(proc_root: &Path, install_path: &Path, old_executable: &fs::Metadata) {
     let Ok(entries) = fs::read_dir(proc_root) else {
         tracing::warn!("could not enumerate old Strata processes after updating");
@@ -921,6 +924,14 @@ fn retire_old_instances(proc_root: &Path, install_path: &Path, old_executable: &
     }
 }
 
+/// Old instances are found through `/proc` and stopped through pidfds, which only Linux has;
+/// the macOS updater replaces the `.app` instead (docs/macos-port.md, Phase 4).
+#[cfg(not(target_os = "linux"))]
+fn retire_old_instances(_proc_root: &Path, _install_path: &Path, _old_executable: &fs::Metadata) {
+    tracing::debug!("old Strata instances are not stopped on this system");
+}
+
+#[cfg(target_os = "linux")]
 fn pidfd_exited(fd: &rustix::fd::OwnedFd, deadline: Instant) -> bool {
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
     let remaining = deadline.saturating_duration_since(Instant::now());
@@ -931,6 +942,7 @@ fn pidfd_exited(fd: &rustix::fd::OwnedFd, deadline: Instant) -> bool {
     poll(&mut [PollFd::new(fd, PollFlags::IN)], Some(&timeout)).is_ok_and(|ready| ready > 0)
 }
 
+#[cfg(target_os = "linux")]
 fn is_old_instance(proc_entry: &Path, install_path: &Path, old_executable: &fs::Metadata) -> bool {
     let Ok(executable) = fs::metadata(proc_entry.join("exe")) else {
         return false;

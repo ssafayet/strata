@@ -302,6 +302,18 @@ fn curated_pairs_text_scale_portal_decoding_and_precedence() {
     st.apply_probe_result(Some(ColorScheme::PreferLight));
     st.apply_probe_result(None);
     assert!(st.is_available() && st.prefers_dark() == Some(true));
+
+    // The window system's report (macOS) wins over the portal and GNOME, and a portal failing
+    // afterwards does not take it away.
+    let st = SystemAppearance::for_test(None, false, PortalAvailability::Probing, None);
+    st.set_portal_scheme(ColorScheme::PreferDark);
+    assert!(st.adopt_platform_dark(false));
+    assert_eq!(st.prefers_dark(), Some(false));
+    assert!(!st.adopt_platform_dark(false));
+    st.set_portal_unavailable();
+    assert!(st.is_available() && st.prefers_dark() == Some(false));
+    assert!(st.adopt_platform_dark(true));
+    assert_eq!(st.prefers_dark(), Some(true));
 }
 
 #[test]

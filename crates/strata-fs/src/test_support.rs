@@ -7,12 +7,11 @@ pub mod operations;
 pub use strata_test_support::*;
 
 pub fn assert_fifo_does_not_block(fifo: &std::path::Path, read: impl FnOnce() + Send + 'static) {
-    rustix::fs::mknodat(
+    crate::sys::mknodat(
         rustix::fs::CWD,
         fifo,
         rustix::fs::FileType::Fifo,
         rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
-        0,
     )
     .expect("make the FIFO");
     let (done, finished) = std::sync::mpsc::channel();

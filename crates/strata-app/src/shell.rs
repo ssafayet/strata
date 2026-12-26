@@ -45,7 +45,8 @@ pub(crate) use activity::{begin_activity, begin_activity_later};
 #[cfg(test)]
 pub(crate) use chrome::ACTIVITY_KEY;
 pub(crate) use chrome::{
-    Face, close_window, files_boundary, header_last, restart_application_async, view,
+    Face, HAS_SYSTEM_TITLEBAR, close_window, files_boundary, header_last,
+    restart_application_async, view,
 };
 use chrome::{Labels, close_window_for_restart};
 #[cfg(test)]
@@ -141,6 +142,8 @@ pub(crate) struct Window {
     system_reduced_motion: bool,
     /// Latest `Cx::system_reduced_motion()` observed during `shell::view`.
     seen_system_reduced_motion: Cell<bool>,
+    /// The appearance the window last reported, on macOS (`sync_system_dark_from_cx`).
+    seen_system_dark: Cell<Option<bool>>,
     /// Active desktop text-scaling factor baked into `App::look` and `ResponsiveLayout`.
     text_scale: f32,
     /// Latest sanitized `Cx::system_text_scale()` observed during `shell::view`.
@@ -793,6 +796,29 @@ fn sync_text_scale_from_cx(app: &App, cx: &Cx<App>) {
     crate::host::queues::wake_pending();
 }
 
+/// macOS reports its light or dark appearance to the window, not through a portal.
+fn sync_system_dark_from_cx(app: &App, cx: &Cx<App>) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let dark = cx.system_dark();
+    if app.window.seen_system_dark.get() == Some(dark) {
+        return;
+    }
+    app.window.seen_system_dark.set(Some(dark));
+    app.window
+        .events
+        .later()
+        .then(move |app: &mut App, tx: &mut Tx| {
+            if !app.window.themes.adopt_platform_dark(dark) {
+                return false;
+            }
+            preferences::follow_look_tx(app, tx);
+            true
+        });
+    crate::host::queues::wake_pending();
+}
+
 fn sync_reduced_motion_from_cx(app: &App, cx: &Cx<App>) {
     let reduced = cx.system_reduced_motion();
     if app.window.seen_system_reduced_motion.get() == reduced {
@@ -949,6 +975,7 @@ impl Window {
             animations_allowed: true,
             system_reduced_motion: false,
             seen_system_reduced_motion: Cell::new(false),
+            seen_system_dark: Cell::new(None),
             text_scale,
             seen_text_scale: Cell::new(text_scale),
             power_saver: services.power_saver,

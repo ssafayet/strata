@@ -46,7 +46,10 @@ pub(super) fn build_index(
                 coverage.unreadable = true;
                 continue;
             };
-            if !show_hidden && is_hidden_name(&entry.file_name(), &hidden_names) {
+            if !show_hidden
+                && (is_hidden_name(&entry.file_name(), &hidden_names)
+                    || crate::sys::hidden_by_flag(&entry.path()))
+            {
                 continue;
             }
             if count >= max_entries {
